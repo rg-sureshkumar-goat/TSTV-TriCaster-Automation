@@ -1729,3 +1729,1104 @@ output. Episode keys and other secrets are blanked out.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ----------------------------------------------------------------------
+commit 1d66c94cf8704c155f90a9e9e253bee745f6cafc
+Date:   2026-11-02T01:12:19-06:00
+Author: RG Sureshkumar
+
+Add commit-log.txt: every commit's ID, date and full message, without code
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 48553863af315ac771fcfe1450145f081ecd9f1a
+Date:   2026-11-02T01:47:16-06:00
+Author: RG Sureshkumar
+
+Show profiles in RiGster, shared through Google Drive
+
+Each show's permanent graphics, green screen and tease music are now its
+show profile, picked by hand in RiGster's new Show profile menu and kept in
+a Google Drive, so every laptop with RiGster has them (RG, Nov 2, 2026).
+
+- Website: an admin connects a Google Drive on the Usage page (drive.file
+  permission only: RiGster sees just the files it put there). The website
+  keeps a RiGster folder with a folder per show, starts uploads, gives
+  RiGster short-lived access, and records which file is which (D1 migration
+  0005). Files go straight between RiGster and Google.
+- RiGster: uploads files dropped on the boxes, downloads a profile's files
+  onto each laptop (keeping a copy for offline shows), checks for other
+  laptops' changes every two minutes, and sends the files it has to a newly
+  connected Drive. A RiGster key for another show's episode shows "This Show
+  Profile Does Not Match the RiGster Key" and isn't followed. A profile can be
+  set up without an episode.
+- Brief: show profiles may go online; episode graphics still stay local.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit ef9ebc3b775541408bcdd279ad1ab877292ae1fa
+Date:   2026-11-02T01:59:17-06:00
+Author: RG Sureshkumar
+
+Deploy: wait 15 seconds before retrying when Cloudflare refuses the first database request
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 33185b06e5a05e807f56fc8fe919b4c3b152359f
+Date:   2026-11-02T02:08:18-06:00
+Author: RG Sureshkumar
+
+RiGster: opens on a Select A Show Profile page; whole layout with a mismatched key
+
+- Every time RiGster opens, it starts on the Select A Show Profile page from
+  RG's drawing: a tile for each show with its logo (or initials) and name,
+  the last one used outlined. Without a key, it asks for one first.
+- After picking, the whole layout always shows. A RiGster key for another
+  show's episode only adds the red "This Show Profile Does Not Match the
+  RiGster Key" banner (and the episode still isn't followed). Camera boxes
+  use the profile's cameras when no episode is open.
+- The website's profile list includes each show's logo.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 162c4812783480665abe8f64de0ea5eae735a36d
+Date:   2026-11-02T02:19:36-06:00
+Author: RG Sureshkumar
+
+RiGster: say which profile files are waiting on an unplugged drive
+
+The Permanent graphics box said "Shared with every laptop" while files on a
+drive that isn't plugged in hadn't gone to Google Drive. It now says how many
+files are waiting and on which drive, and RiGster sends them by itself within
+ten seconds of the drive being plugged in.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 227179b8153c641495eb08ae222389d24606040c
+Date:   2026-11-02T02:37:54-06:00
+Author: RG Sureshkumar
+
+LITES graphics play in their own layout on M/E 4
+
+When a LITES cue fires, RiGster no longer puts the clip over the camera on
+DSK 2. It puts the section's camera on M/E 4's layer A (left box), the clip on
+B (right box: DDR 2, or the laptop's graphics on input 4 in live mode) and the
+green screen on C (GFX 1 / DDR 1, or input 5 in live mode), plays the clip,
+and switches program to M/E 4, TSTV's LITES layout (RG's template; layers as
+the probe found them in the TSTV session). When the clip or its section ends,
+program goes back to M/E 1 with the camera, and the section's L3 comes back
+if it was up. On the simulator, RiGster's Program box draws the layout. The
+simulator now has each M/E's C and D layers.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 340ef64f5e49f8ca1fda87b81a1e43a84d04b67e
+Date:   2026-11-02T02:48:42-06:00
+Author: RG Sureshkumar
+
+Prompter: top speed 40 instead of 20
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit a206f732c342639f2d019819cc1da55e1fba6c1c
+Date:   2026-11-02T03:02:19-06:00
+Author: RG Sureshkumar
+
+Transitions: a Tease Transition and a LITES Transition, saved in the show profile
+
+- RiGster's new Transitions box holds each show's two transitions, saved in
+  its show profile and shared through Google Drive like the permanent
+  graphics (the website accepts the two new profile slots).
+- They're wipes: the transition plays over everything and the switch happens
+  underneath at its middle. The Tease Transition plays between back-to-back
+  teases; the LITES Transition going into a LITES layout and coming out of it.
+  A show without one just switches.
+- Live mode: the playout sends a third source, RIGSTER (Transition), for
+  input 6, and RiGster takes DSK 4 on and off around it. On the simulator, the
+  Program box plays the transition over the picture.
+- The bottom row makes room for the box; RiGster still fits the window.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 43b4f013f8554e68ea00a952868ba3634427650d
+Date:   2026-11-02T03:04:27-06:00
+Author: RG Sureshkumar
+
+RiGster session setup: add input 6 (RIGSTER (Transition)) and DSK 4
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 66d6d75406a188c198585693846a3a05ed9ab9f2
+Date:   2026-11-02T03:09:52-06:00
+Author: RG Sureshkumar
+
+RiGster: Transitions box between Green screen and Music, laid out to fit
+
+The bottom row is now Up next preview, Permanent graphics (a little
+narrower), Green screen, Transitions, Music. Each transition shows its name,
+a small picture with Choose/Change/Remove, and its file's name; what it's for
+is on hover. The permanent graphics' hint shows only while the box is empty,
+the Drive waiting message is shorter, and the Sound strip is slimmer, so
+nothing is cut off or scrolls sideways at normal window sizes.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit eb24911214a5e501c1112ac06749e842b20793f4
+Date:   2026-11-02T03:13:10-06:00
+Author: RG Sureshkumar
+
+RiGster: the Playlist lists every graphic still to come, not just the next 8
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 70af3545cebbe141bcfcb0ecf1693e8823942118
+Date:   2026-11-02T03:16:31-06:00
+Author: RG Sureshkumar
+
+RiGster: Edit graphics lists only the episode's own graphics
+
+The show's permanent graphics (and commercial breaks) are left out: they're
+in the Permanent graphics box.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit f0bc5d53cc6e18e5eac58acfa0b29e72607086c0
+Date:   2026-11-02T14:25:44-06:00
+Author: RG Sureshkumar
+
+Script editor: Tab indents, Shift+Tab takes it back off
+
+Tab types a tab where the cursor is, or with several lines selected, at the
+start of each; Shift+Tab removes one from the start of the line (or of each
+selected line). The prompter shows the indents (4 letters wide).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit bf341930bfa34b201de1318c73d3ad141e46f066
+Date:   2026-11-02T14:46:36-06:00
+Author: RG Sureshkumar
+
+Rundown templates: each show's new rundowns start from its template
+
+- Show settings → Edit rundown template opens the show's template, a special
+  episode (hidden from lists and search) edited like any rundown, with the
+  notice "Any Changes Made to this Template Will Not Affect Already Published
+  Rundowns" and a Columns box: hide and show columns, and move them into any
+  order; the section number, Slug, Camera and Graphics can't be hidden.
+- A new rundown is made as a copy of the template right away (its blocks,
+  sections, graphics, scripts and columns; not its anchors and talent), so
+  later template changes never reach it (D1 migration 0006; the new room
+  copies the template room's document).
+- The rundown grid draws its columns from the rundown's own list; block and
+  break lines keep their times under Est. and Back-time wherever they are.
+  Rundowns made before templates show every column.
+- Tests: shared template rules, and a browser test of the whole flow.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 8c87f28757fbe7339f8653e6a99a6f9aaffab955
+Date:   2026-11-02T14:49:53-06:00
+Author: RG Sureshkumar
+
+Exports match the rundown's columns
+
+CSV and PDF exports now have the rundown's own columns, in its order (from
+its template), after the number, named as in the rundown. A floated section
+shows as "A2 (floated)" in the number column; the export-only Floated and
+Added by columns are gone, and Last edit shows who last edited the section.
+The PDF's header row is the website's blue.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 123ea257c5b8a96c2df877495e196ee0cfa970c9
+Date:   2026-11-02T15:40:29-06:00
+Author: RG Sureshkumar
+
+Rundown template: a ⋯ menu on each column heading instead of the Columns box
+
+Each column heading in the template has a ⋯ menu: → Move Right, ← Move
+Left, and Remove This Column (red trash can) for all but Slug, Camera and
+Graphics. A + at the end of the headings brings a removed column back. The
+Columns box at the top of the page is gone.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 8221a84b79ca8ee1dfe3976fcef0b7d0f571c421
+Date:   2026-11-02T15:47:12-06:00
+Author: RG Sureshkumar
+
+Starter talent in rundown templates, renamed to the real people in each rundown
+
+- The template page has the Anchors and Correspondents boxes, for starter
+  talent like Anchor 1 or Correspondent 1, so starter scripts can mark who
+  reads. New rundowns copy the starter talent (and each section's Talent).
+- Clicking a talent's name in a rundown renames them everywhere: the talent
+  list, each section's Talent box, and the scripts' speaker tags ({ANCHOR 1}
+  becomes {JORDAN}); a name already in the list isn't allowed.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 3e8ed4a07fea3474aebff415f92d057709d5defa
+Date:   2026-11-02T15:50:01-06:00
+Author: RG Sureshkumar
+
+Browser test: the rundown's CSV export in its new format
+
+The CSV export follows the rundown's columns since 8c87f28 (floated sections
+as "A2 (floated)", Last edit instead of Added by); the two-people rundown
+test still expected the old format.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit f5aeea31f931b005c32c6ac9b9e982734de59626
+Date:   2026-11-02T16:02:09-06:00
+Author: RG Sureshkumar
+
+Script window: pick who reads the section under Read by
+
+Read by now shows a button for each of the rundown's anchors and
+correspondents, and Cross talk, to pick or unpick who reads the section
+(the same as its Talent box in the rundown). A script with no words gets the
+reader's {NAME} tag, and the Speakers buttons follow.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit ce60ca3b9aff9ad3b7ccb2d74df947f9019aaa1c
+Date:   2026-11-02T17:11:27-06:00
+Author: RG Sureshkumar
+
+RiGster runs the TC1 from the moment it opens, with a banner until it's connected
+
+No simulator mode, no Run the real TC1 button or warning page (RG, Nov 2, 2026).
+RiGster looks for the TC1 at once and again if the connection drops; a red
+"RiGster Is Not Connected to TC1" banner shows until then. The simulator stays
+for development and tests (npm run show-app:simulator).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 5db4f7927bb0ea0a743cd76d9d91c0d1e58371f6
+Date:   2026-11-02T17:21:01-06:00
+Author: RG Sureshkumar
+
+Show settings and rundown templates are for admins only
+
+Non-admins don't see the Show settings tab, and the server refuses their
+settings changes and template access (RG, Nov 2, 2026).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit bc3656daccc580ab33294bf280440d890acccd9b
+Date:   2026-11-02T17:42:04-06:00
+Author: RG Sureshkumar
+
+RiGster: Open On Manual Mode, for recordings without a show
+
+Below the shows on the Select A Show Profile page (RG, Nov 2, 2026). No key,
+rundown or prompter: cameras and graphics by hand, recording, graphics that stay
+up until taken off, in the order imported and dragged by a handle, kept until
+Clear, and a menu of the shows' green screens.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit c45705937924ba940531e2ed3069f8adf3588207
+Date:   2026-11-02T17:59:53-06:00
+Author: RG Sureshkumar
+
+Rundown column titles: bigger, bold white on TSTV blue
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit f38e18ffdee0faec9b8d1317e9a04c5556d55599
+Date:   2026-11-02T20:39:23-06:00
+Author: RG Sureshkumar
+
+RiGster: Put it there always has cues to pick, even when every cue has a file
+
+The menu listed only cues without a file, so with every cue filled it was
+empty and Put it there did nothing. Now every cue is offered (likely ones first;
+one with a file says what it replaces), and a cue that's gone says so.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 9a480d904329d7fe9087cce2f3523e23bb59740b
+Date:   2026-11-02T22:15:04-06:00
+Author: RG Sureshkumar
+
+Test: Manual Mode takes a new green screen dropped on its box
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 532ebd4a5165f9feeb58ce1ca93899a6862b86f7
+Date:   2026-11-02T22:42:29-06:00
+Author: RG Sureshkumar
+
+RiGster: Space and the arrows fire even after picking from a menu
+
+A menu picked from last (like Manual Mode's green screen menu) kept the
+keyboard, so the show's keys did nothing until something else was clicked.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 7d8f49a028f298146b03d171db028c0220337d6e
+Date:   2026-11-04T09:30:43-06:00
+Author: RG Sureshkumar
+
+Prompter: cues at the top of a reader's part sit on the line with their name
+
+The script editor doesn't change: there, cues keep their own lines.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 1e5e3909ca88fa7c4ce25efa4a7828ba0aae1842
+Date:   2026-11-04T09:47:27-06:00
+Author: RG Sureshkumar
+
+Prompter: no blank lines, even ones the writer left in the script
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit af27b5759dc439cbcf596da4702dff3dcf1e5879
+Date:   2026-11-04T09:51:31-06:00
+Author: RG Sureshkumar
+
+Prompter: only completely empty lines mid-section come out; indents stay
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 49b71d2f69f3c2c249e57e5f3a3c5da89a72f368
+Date:   2026-11-04T09:53:49-06:00
+Author: RG Sureshkumar
+
+Prompter: empty lines at the very start of a section come out too
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit f06d2536e4c54f5fcdc84aef61aa75a32d0e7adb
+Date:   2026-11-04T09:58:07-06:00
+Author: RG Sureshkumar
+
+Prompter: every section ends with exactly one blank line
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit ae2a0e4b00e068dc1e4fd3657601e5311eb20a57
+Date:   2026-11-04T10:10:50-06:00
+Author: RG Sureshkumar
+
+RiGster: only → fires the next graphic; Space pauses it, in manual mode only
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 70cdb45e014fde447401d472a4fef1ebfa8ff603
+Date:   2026-11-04T10:27:42-06:00
+Author: RG Sureshkumar
+
+RiGster: the TC1's Preview box shows what's up next
+
+The next graphic goes out as RIGSTER (Up Next) on input 7, keyed on M/E 3
+over the section's camera, with M/E 3 on the Preview row.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 94367bd7c171a430b6ac9c9ea911ce1b32ea545c
+Date:   2026-11-04T11:12:43-06:00
+Author: RG Sureshkumar
+
+Prompter: speed per press and settings match Rundown Creator's
+
+Each arrow press now adds 1 pixel per screen refresh. The settings panel takes
+Rundown Creator's text looks, by kind of bracket, with TSTV's values there as
+the defaults, plus page numbers, story slugs and flip text.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit c2cb27a334f5e8a76cd4fea6f09faa93274abdb9
+Date:   2026-11-04T11:18:55-06:00
+Author: RG Sureshkumar
+
+Prompter: speaker names keep the color assigned to each talent
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 7b49ad5c607d4fcba90671ea57b839ba5d63461b
+Date:   2026-11-04T11:22:29-06:00
+Author: RG Sureshkumar
+
+Prompter: speaker names and cues keep their earlier look
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 249fc49e7d6868eb5fcf38546f2167bb5dc58b06
+Date:   2026-11-04T11:33:54-06:00
+Author: RG Sureshkumar
+
+Prompter: no settings for bracketed text; brackets just show as typed
+
+TSTV's scripts don't use them.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit f12076ca8faea2e75e093a71d47d4cc7e0cbb2cd
+Date:   2026-11-04T11:50:45-06:00
+Author: RG Sureshkumar
+
+Prompter: Rundown Creator's margins, reading line and single arrow
+
+75 pixels on the left and 30 on the right, at any screen width.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit ebe6d7fdd2534ac1d26fd96c9e664a2d6a9c8f57
+Date:   2026-11-04T11:55:45-06:00
+Author: RG Sureshkumar
+
+Prompter: the reading-line arrow is Rundown Creator's width by default
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit dc6fa93749b921e8be8a3a0bf4c728452f2172d1
+Date:   2026-11-04T12:18:08-06:00
+Author: RG Sureshkumar
+
+Prompter: Rundown Creator's gaps between sections
+
+A 50-pixel gap ends each section, and its number line is as tall as a line of
+the script.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 7b0918bb0a0c6b970feabb988af50103fc5b7e6c
+Date:   2026-11-04T12:22:16-06:00
+Author: RG Sureshkumar
+
+Prompter: the reading-line arrow sits at Rundown Creator's height
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit f8dc3dc1057bc2fe67df9908343f7016d6066f0f
+Date:   2026-11-04T12:31:42-06:00
+Author: RG Sureshkumar
+
+Prompter: Space stops it with the speed at zero; 100 pixels between sections
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit b9ebfcd80d78b0e7b3249a8c3d278b70c3d4df15
+Date:   2026-11-04T12:45:24-06:00
+Author: RG Sureshkumar
+
+RiGster: the time-left timer gets its own box, orange at 15 seconds, red at 10
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 42df1b8fb2880170da202bbbd2b15e19e726357a
+Date:   2026-11-04T12:50:56-06:00
+Author: RG Sureshkumar
+
+RiGster: the Playlist's header stays put, and only its graphics scroll
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 3c3a6ddeaa3c3757b05d05140f4a3497212356e4
+Date:   2026-11-04T12:57:00-06:00
+Author: RG Sureshkumar
+
+RiGster: ← starts a paused first graphic again from its beginning
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit c2bda6defd1a7d95ca6f66e13b9172beb4517d42
+Date:   2026-11-04T13:04:48-06:00
+Author: RG Sureshkumar
+
+RiGster: ← on the first graphic keeps it playing, or paused until Space
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 7a00ee80d8433021010700264f39e50cfe68a7be
+Date:   2026-11-04T13:09:33-06:00
+Author: RG Sureshkumar
+
+RiGster: in manual mode, double clicking a graphic in the Playlist fires it
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit a03ff3a9a0facb3e5956bebe686f1717542b9d5b
+Date:   2026-11-04T13:20:37-06:00
+Author: RG Sureshkumar
+
+RiGster: the Playlist shows every graphic, marks what's played, and follows along
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 69c8215da4ecb27c917aabf8366c5c6faf6bdccf
+Date:   2026-11-04T13:26:58-06:00
+Author: RG Sureshkumar
+
+RiGster: DSK 2 goes off on the way into the LITES layout
+
+Left on at the TC1, it covered the layout with the same clip, full screen.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 034a3ab338a305ad617a0c31aa96206979c75e3f
+Date:   2026-11-04T13:27:43-06:00
+Author: RG Sureshkumar
+
+Test: the LITES layout's commands start with DSK 2 off
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit c2f722d5cafacb6b26ebc9bdd663813ceb7fb12c
+Date:   2026-11-04T13:32:30-06:00
+Author: RG Sureshkumar
+
+RiGster: Program left on M/E 4 goes back to M/E 1 when a graphic or camera goes up
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit ee0eeba186c0ccff701500c3adffdee2d5d9f820
+Date:   2026-11-04T13:37:46-06:00
+Author: RG Sureshkumar
+
+RiGster: the show's green screen reaches the TC1 when the cable's already in
+
+Connecting while the show profile loaded lost its green screen and transitions.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 033bc9fd00cfc2d2b0bf6f3056c002458563c344
+Date:   2026-11-04T14:03:09-06:00
+Author: RG Sureshkumar
+
+RiGster: NDI comes with the app, with its notices and RiGster's license
+
+Each build fetches NDI's latest SDK from NDI's own download and keeps just its
+library and notices. The license text is a draft for TSTV to review.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit a08e4f62c0f988b3305447dd0fe4b4ef7a3bd695
+Date:   2026-11-04T14:10:42-06:00
+Author: RG Sureshkumar
+
+RiGster: installers use FFmpeg builds that may be shared
+
+ffmpeg-static's build has --enable-nonfree. Exact 9.0.2 builds are fetched and
+checked by checksum, with FFmpeg's GPL notice and source offer.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 6122494d91e2db007b6cdeb0d772a0c4aa3638ef
+Date:   2026-11-04T14:26:23-06:00
+Author: RG Sureshkumar
+
+RiGster: recordings always open in QuickTime
+
+An empty sound track or a last piece cut short stopped QuickTime (-12842).
+Silence fills gaps, recordings finish as a plain MP4, and closing RiGster waits
+for one under way.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 4b1d0b788713576c92e965963b615ed5b1206d33
+Date:   2026-11-04T14:29:59-06:00
+Author: RG Sureshkumar
+
+RiGster: recordings keep their sound with the new FFmpeg
+
+Timed by the clock, FFmpeg 9 squeezed all the sound into the first moment, and
+none reached a file cut short. It's now timed by its samples.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit a18805c8448f4ad1239eca2698779689755098ed
+Date:   2026-11-07T00:12:44-06:00
+Author: RG Sureshkumar
+
+RiGster: Mac builds sign and get Apple's approval when they have the credentials
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit d114f38d641ab03c5f60e03966bcd8e43bf8da83
+Date:   2026-11-07T20:41:09-06:00
+Author: RG Sureshkumar
+
+RiGster: FFmpeg's source offer names who to ask
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit c8c516917a8269e2801f348af6a80f533b09a2b0
+Date:   2026-11-07T23:16:19-06:00
+Author: RG Sureshkumar
+
+Tests: pass on GitHub's Windows and Mac machines
+
+- The unplugged-drive test expects Windows' drive-letter name there.
+- The prompter speed test gets 3 minutes; Safari's engine is slow on GitHub's Macs.
+- The test run downloads Electron before the tests use it.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 82ceb3f6bb9546822af441cae7dd5c6418d52065
+Date:   2026-11-07T23:28:09-06:00
+Author: RG Sureshkumar
+
+Tests: browser tests close their windows; the Electron test finds its folder on Windows
+
+- Browser tests left every window open, so old prompters kept scrolling and Safari's
+  engine slowed to a stop on GitHub's Macs. Each test now closes what it opened.
+- The Electron test read its folder as “/D:/…” on Windows; it uses fileURLToPath now.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 2bd95a05133abde61a0da57de0151bb9d446ed27
+Date:   2026-11-08T10:25:20-06:00
+Author: RG Sureshkumar
+
+Tests: Safari's engine is tested on Macs only
+
+Safari doesn't run on Windows, and Windows' copy of its engine draws frames too
+slowly for the prompter to scroll to its cues in time.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit f49ee44d154c461dfa64f7db73e886fe0483580b
+Date:   2026-11-08T11:58:48-06:00
+Author: RG Sureshkumar
+
+Docs: the first signed Mac build passed Apple's approval
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 6d608b07177d868b79e9a04e6b188736821bfb29
+Date:   2026-11-08T12:04:06-06:00
+Author: RG Sureshkumar
+
+Website: a RiGster tab with downloads for all three versions
+
+Admins and contributors both see it. Its buttons link to the newest GitHub Release,
+which now also keeps copies of the downloads under names that never change.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit f707b05fddfa688c34e127fb90f2f89fd676f028
+Date:   2026-11-09T20:31:21-06:00
+Author: RG Sureshkumar
+
+RiGster lists every show without a RiGster key
+
+The website gives the list of shows to anyone. A show's files in Google Drive, and
+following an episode, still need a key; until one is pasted, RiGster says so.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit fc3fc0fae8b54e489a7a8691f55180569633914e
+Date:   2026-11-09T20:32:35-06:00
+Author: RG Sureshkumar
+
+RiGster 1.0.1: lists every show without a RiGster key
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 4ab78fe4812e9fa467801b8662c296ce918accfc
+Date:   2026-11-10T14:54:31-06:00
+Author: RG Sureshkumar
+
+RiGster converts L3, OTSL and OTSR graphics in the wrong format
+
+Each one imported is checked against 1080p, 29.97, ProRes 4444 with alpha in
+a QuickTime .mov. A wrong one gets a copy in the right format in RiGster's
+own folder, which it plays; the original isn't touched. Stills become
+5-second clips, and a solid background's black becomes see-through.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 2e68f44c943a792a24f29dc24fcbcaf1a47257df
+Date:   2026-11-10T15:00:10-06:00
+Author: RG Sureshkumar
+
+RiGster keeps black inside converted graphics
+
+A graphic with no see-through parts now has only the black around it,
+joined to the picture's edges, made see-through. Black inside the graphic,
+like text, stays solid, as TSTV's graphics use black. The edge between gets
+a soft, partly see-through ring, so no dark outline is left.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 1ded217f49a4e75c866a29ab3404d41623a0d661
+Date:   2026-11-10T15:09:54-06:00
+Author: RG Sureshkumar
+
+RiGster: Program box copies come before graphic conversions
+
+Converting a graphic waits until the Program box has its quicker copies, so
+previews aren't held up behind it, and a converted graphic gets a new copy
+made from the right format. Importing a converted graphic's drive again puts
+its copy straight back on its cue.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 41509f69a86bc132c1947437508bf09469ccde79
+Date:   2026-11-10T15:24:38-06:00
+Author: RG Sureshkumar
+
+RiGster: graphic conversions in their own queue, stopped when it closes
+
+A slow conversion no longer holds up the Program box's copies of other
+files. Closing RiGster stops the background copies and conversions, after
+the one under way (a few seconds at most), so nothing is half-written.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit d852ee0333c2c9b96de845877b942f8dd00189f3
+Date:   2026-11-10T15:43:47-06:00
+Author: RG Sureshkumar
+
+RiGster: conversions in a background worker, copies at low priority
+
+Clearing the black around a graphic, frame by frame, now runs in its own
+worker, so it never holds up the cues during a show. FFmpeg making converted
+graphics and the Program box's copies runs at low priority, so it doesn't
+take the CPU from the playout. Closing RiGster disconnects first, then lets
+the copy under way finish.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 18d7f2e3e697db4d772d1271a276eadefab7fbcc
+Date:   2026-11-10T15:53:03-06:00
+Author: RG Sureshkumar
+
+RiGster: closing stops the copies and conversions under way
+
+FFmpeg making copies in the background is stopped as RiGster closes, so no
+file on a drive is left open: on Windows, a drive can't be ejected, or a
+file deleted, while FFmpeg is reading it. The copies are made again later.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 2d35e545af8f62703c6193d0f233cfb30882900b
+Date:   2026-11-10T15:58:25-06:00
+Author: RG Sureshkumar
+
+RiGster: no graphic conversions during the live broadcast
+
+Graphics are still converted as soon as they're imported and found in the
+wrong format, but not while the broadcast is live. One imported during the
+show is checked, marked "Wrong format · converts after the show" in Edit
+graphics, and converted as soon as the broadcast ends. A conversion under
+way when the broadcast starts stops, and is done again after.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 12b6187c7855f2afe018527ca946c247179043de
+Date:   2026-11-10T16:05:37-06:00
+Author: RG Sureshkumar
+
+RiGster 1.0.2: Macs update themselves, and graphics are converted
+
+Macs now download a new version and install it with Update, as Windows
+does, instead of opening the download page: RiGster is signed with TSTV's
+Developer ID and approved by Apple, which macOS needs for an app to replace
+itself. Each release has a .zip of each Mac build, and one latest-mac.yml
+listing both. Also in this version: L3, OTSL and OTSR graphics in the wrong
+format are converted.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 70000d13a6242b37425460cf63adb1d1cfd37d9e
+Date:   2026-11-11T09:13:37-06:00
+Author: RG Sureshkumar
+
+RiGster: the playout gets a graphic's converted copy straight away
+
+In live mode, the playout's clips were reloaded only when a name changed.
+A converted graphic keeps its name, so the TC1 kept getting the original,
+with its black background, until RiGster was opened again (RG at the
+studio). The playout is now given its clips again when a file changes.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 3530161312f1906e022b5119de118cc7f959f1ee
+Date:   2026-11-11T09:22:51-06:00
+Author: RG Sureshkumar
+
+RiGster: the Playlist marks the graphic on Program and the one up next in green
+
+The graphic on Program has a bold solid green outline, and the one up next
+the same outline dotted, so the two are easy to tell apart (RG).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit bdfa11e4fc29a1c0d78a48cb48cc148957f20696
+Date:   2026-11-11T09:23:49-06:00
+Author: RG Sureshkumar
+
+RiGster 1.0.3: converted graphics reach the TC1 straight away, and the Playlist's green outlines
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 8a4a51bcd7c4921e7b043fae28eecf4a507b75eb
+Date:   2026-11-17T02:22:21-06:00
+Author: RG Sureshkumar
+
+RiGster: the graphic file converter is taken out
+
+RiGster plays each graphic as it was imported again (RG). A cue it had
+converted goes back to its original file as soon as its drive can be read.
+The Program box's copies still run at low priority and stop when RiGster
+closes, and the playout still gets a cue's new file when its name stays
+the same.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit ead8c0d47bd69d259c84002e520a0c5a026ed599
+Date:   2026-11-17T02:42:56-06:00
+Author: RG Sureshkumar
+
+Website: Connect Box on the Usage page (step 1 of show graphics in Box)
+
+An admin connects a Box account, which shows whether UT Austin's Box lets
+the website in; the website then makes a TSTV Rundowns folder in it. Box's
+refresh tokens work once, so each new one is saved straight away.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 840268b286782ecf63b8fefa7776c389644cc2cf
+Date:   2026-11-17T03:06:37-06:00
+Author: RG Sureshkumar
+
+Rundown graphics in Google Drive, deleted two weeks after air
+
+Each graphic and clip in a rundown's Graphics column has a Choose graphic
+button: the file goes straight to Google Drive, into the episode's folder
+(TSTV Rundowns > show > episode; the show profiles move into the show's
+Permanent folder). RiGster, with the RiGster key, downloads each one onto
+its cue every 30 seconds; USB import stays. An episode's folder is deleted
+for good two weeks after its air date, shown on the episode's page. UT's Box
+was tried first and is turned off for apps like this, so Box is taken out.
+
+Also: the rundown browser test expects the RiGster tab in the menu.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit f985cb6141b133c81368de9d1409ad0783da05bc
+Date:   2026-11-17T03:19:38-06:00
+Author: RG Sureshkumar
+
+Rundown graphics: Replace and Delete buttons, and a preview window
+
+An attached graphic shows its name in green with Replace and Delete beside
+it. Clicking the name opens a window that plays it over a checkerboard,
+with play and pause, a bar to drag through it, and back or forward 10
+seconds. The website streams it from Google Drive, with seeking.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 45f8b3b890cc04cfe97943254b6fbbbc6cd376be
+Date:   2026-11-17T03:26:41-06:00
+Author: RG Sureshkumar
+
+Rundown graphics: Chrome previews ProRes with Google Drive's player
+
+Chrome can't play Apple ProRes, so the preview window shows Google Drive's
+own player for it, as Drive does: Google's copy, black where the graphic is
+see-through. Each attached file is shared as anyone with the link can view
+for this; only people signed in to the website see the link. Safari still
+plays the original with its see-through parts and the website's controls.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit d1b2f587697d067c6da30347a86790e80737ce47
+Date:   2026-11-17T03:42:56-06:00
+Author: RG Sureshkumar
+
+Rundown graphics: L3, OTSL and OTSR in the wrong format are converted
+
+The browser reads an L3, OTSL or OTSR's format from the file before upload.
+One that isn't 1080p, 29.97, ProRes 4444 with alpha in a QuickTime .mov is
+uploaded, then converted on GitHub's free machines by the new Convert a
+graphic workflow (tools/converter): only the black around the graphic is
+made see-through, and the copy replaces the original, which is deleted.
+The rundown shows Converting… and then Converted, or why it wasn't.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 8620ad4dd7f971dbc345e5f9e8eefa53788213c0
+Date:   2026-11-17T04:10:02-06:00
+Author: RG Sureshkumar
+
+Rundown graphics: 23.98 fps L3, OTSL and OTSR graphics aren't converted
+
+The graphics team's exports are 23.98 frames a second (RG's B3_L3_ADHIA.mov),
+so the website's check and the converter's both take 23.98 as right, as
+well as 29.97. Graphics converted for other reasons still come out 29.97.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 7383a140f16cec13a6da54add5762b7f49ce6818
+Date:   2026-11-17T04:18:23-06:00
+Author: RG Sureshkumar
+
+RiGster: a clock to the millisecond under Elapsed
+
+The time of day from the laptop's clock, like 6:30:15.123 PM, with no
+label, redrawn with every screen refresh (RG).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit f93cb7436f034ddcfd4571f449338c09833360e9
+Date:   2026-11-17T04:19:34-06:00
+Author: RG Sureshkumar
+
+RiGster: the clock's milliseconds are smaller than the rest
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 6f3eed4aaf79c7f6cc62eefda257ba6ddb16b9c6
+Date:   2026-11-17T04:22:14-06:00
+Author: RG Sureshkumar
+
+RiGster: the clock's hours are two digits, and AM/PM sits between in size
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit ac0fc9b40b9c01070bc4835255f4c004ff82b704
+Date:   2026-11-17T04:25:46-06:00
+Author: RG Sureshkumar
+
+Prompter: taller SOT, PKG and commercial break cues
+
+SOT and PKG cue boxes are about 2.5 times as tall as other cues, and the
+commercial break band is taller, so they stand out (RG).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 0130d54c76c310f12d1ea11963956f0891c56fc2
+Date:   2026-11-17T04:28:12-06:00
+Author: RG Sureshkumar
+
+Prompter: the commercial break band is a bit taller again
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 053674f2e566c24a5b83690ecc7195c732bc2312
+Date:   2026-11-17T04:36:47-06:00
+Author: RG Sureshkumar
+
+RiGster 1.0.4: rundown graphics onto their cues, a clock, no converter
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit c390f2c628948147f1ea98764b1a25de1fc242c3
+Date:   2026-11-17T11:46:00-06:00
+Author: RG Sureshkumar
+
+RiGster keeps a show log, to trace live-show problems afterwards
+
+A file per day on the laptop, with the time to the millisecond of every
+prompter cue, every command sent to the TC1 and the playout, every change
+they report, every clip ending, and the Status box's notes; kept 30 days.
+For the live show where every second back-to-back tease didn't reach
+Program, which couldn't be reproduced away from the TC1.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit b2d4f37c40214ac89a07f3136a509fc65419f468
+Date:   2026-11-17T11:48:03-06:00
+Author: RG Sureshkumar
+
+RiGster 1.0.5: a show log, to trace live-show problems afterwards
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
