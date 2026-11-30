@@ -2830,3 +2830,17 @@ RiGster 1.0.5: a show log, to trace live-show problems afterwards
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ----------------------------------------------------------------------
+commit 4312f4305a332d95c0225ea0e32aafafc489a66e
+Date:   2026-11-30T16:27:27-06:00
+Author: RG Sureshkumar
+
+Bring the project transcript and commit log up to date
+
+The transcript now covers the whole project, Oct 28 to Nov 30, 2026,
+including messages RG sent while Claude was working, and is made by
+tools/transcript/make-transcript.mjs from the session's record, so it can
+be brought up to date again any time. commit-log.txt lists every commit.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
