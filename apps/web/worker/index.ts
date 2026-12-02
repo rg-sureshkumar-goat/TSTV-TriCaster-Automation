@@ -10,6 +10,7 @@ import type { Env, User } from './env.ts';
 import { sendInviteEmail } from './invite-email.ts';
 import { boxSetUp, checkBox } from './box.ts';
 import { registerConversionRoutes } from './conversions.ts';
+import { movesLeft, registerMoveRoutes, startMove } from './move.ts';
 import { deleteAiredGraphics, deleteEpisodeGraphics, graphicsForRiGster, registerGraphicsRoutes } from './graphics.ts';
 import { registerProfileRoutes } from './profiles.ts';
 import { fetchUsage } from './usage.ts';
@@ -78,11 +79,23 @@ registerProfileRoutes(app);
 
 // The graphic converter on GitHub's machines reports here with its secret, not a sign-in (RG, Nov 17, 2026).
 registerConversionRoutes(app);
+// And the move of the Drive's files to Box (RG, Dec 2, 2026), behind the same secret.
+registerMoveRoutes(app);
 
 app.use('*', signedIn);
 
 // UT's Box (RG, Dec 1, 2026): whether it's set up, and the check on the Usage page that it works.
-app.get('/box', adminOnly, (c) => c.json({ setUp: boxSetUp(c.env), folderId: c.env.BOX_FOLDER_ID ?? null }));
+app.get('/box', adminOnly, async (c) => c.json({ setUp: boxSetUp(c.env), folderId: c.env.BOX_FOLDER_ID ?? null, left: await movesLeft(c.env) }));
+// Moves the files still in the Google Drive to Box, on GitHub's machines (RG, Dec 2, 2026).
+app.post('/box/move', adminOnly, async (c) => {
+  if (!boxSetUp(c.env)) return c.json({ error: 'UT’s Box isn’t set up on the website yet.' }, 409);
+  try {
+    await startMove(c.env);
+    return c.json({ ok: true });
+  } catch (e) {
+    return c.json({ error: e instanceof Error ? e.message : String(e) }, 502);
+  }
+});
 app.post('/box/check', adminOnly, async (c) => c.json({ steps: await checkBox(c.env) }));
 
 // The graphics attached to a rundown, kept in Google Drive (RG, Nov 17, 2026).

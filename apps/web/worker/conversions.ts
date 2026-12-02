@@ -17,9 +17,14 @@ const WORKFLOW = 'convert-graphic.yml';
 export const CONVERSION_TIMEOUT_MS = 30 * 60_000;
 
 /** Asks GitHub to run the converter for a job. Throws with a plain reason when it can't. */
-export async function startWorkflow(env: Env, jobId: string, fetchFn: typeof fetch = fetch): Promise<void> {
+export function startWorkflow(env: Env, jobId: string, fetchFn: typeof fetch = fetch): Promise<void> {
+  return runWorkflow(env, WORKFLOW, { job: jobId }, fetchFn);
+}
+
+/** Asks GitHub to run one of the repository's workflows (the converter, or the move to Box). */
+export async function runWorkflow(env: Env, workflow: string, inputs: Record<string, string>, fetchFn: typeof fetch = fetch): Promise<void> {
   if (!env.GITHUB_TOKEN || !env.CONVERTER_SECRET) throw new Error('The graphic converter isn’t set up on the website yet.');
-  const response = await fetchFn(`https://api.github.com/repos/${REPOSITORY}/actions/workflows/${WORKFLOW}/dispatches`, {
+  const response = await fetchFn(`https://api.github.com/repos/${REPOSITORY}/actions/workflows/${workflow}/dispatches`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${env.GITHUB_TOKEN}`,
@@ -28,9 +33,9 @@ export async function startWorkflow(env: Env, jobId: string, fetchFn: typeof fet
       'User-Agent': 'tstv-rundowns',
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ ref: 'main', inputs: { job: jobId } }),
+    body: JSON.stringify({ ref: 'main', inputs }),
   });
-  if (response.status !== 204) throw new Error(`GitHub didn’t start the converter (${response.status}).`);
+  if (response.status !== 204) throw new Error(`GitHub didn’t start ${workflow === WORKFLOW ? 'the converter' : 'it'} (${response.status}).`);
 }
 
 /**

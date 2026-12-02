@@ -1,0 +1,40 @@
+# Moves the show graphics still in the Google Drive to UT's Box (RG, Dec 2, 2026): the show profiles'
+# files and the graphics attached to rundowns, into the same folders in Box. The website starts this when
+# an admin presses Move to Box on the Usage page; it can also be started here (Run workflow). Each file is
+# copied, then the website switches to the copy; the Drive's originals stay as a backup. Running it again
+# carries on with whatever is left.
+#
+# Needs the repository secret CONVERTER_SECRET (the same one the website has). This log is public, so the
+# script prints nothing secret.
+name: Move graphics to Box
+run-name: Move the show graphics from Google Drive to UT's Box
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One move at a time.
+concurrency:
+  group: move-to-box
+  cancel-in-progress: false
+
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            tools/converter
+            packages/shared/src
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Move the files
+        env:
+          SITE_URL: https://tstv-show.tstv-rundown.workers.dev
+          CONVERTER_SECRET: ${{ secrets.CONVERTER_SECRET }}
+        run: node tools/converter/src/move.ts
