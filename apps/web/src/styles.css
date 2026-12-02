@@ -2394,3 +2394,7 @@ button.live-on {
   color: var(--danger);
 }
 .box-check { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 4px; }
+
+/* Moving the files still in the old Google Drive to Box, on the Usage page (Dec 2, 2026). */
+.box-move { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; }
+.box-move p:first-child { margin-top: 0; }

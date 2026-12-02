@@ -72,8 +72,9 @@ export interface RuntimeDeps {
   applyUpdate?: () => void;
   /** The laptop's cable addresses (tests pretend; the app reads them from the network settings). */
   cable?: () => string[];
-  /** Google Drive's address, for show profiles (tests use a pretend one). */
+  /** Box's and Google Drive's addresses, for show profiles and graphics (tests use pretend ones). */
   driveApi?: string;
+  boxApi?: string;
   /**
    * RiGster runs the TC1 from the moment it opens (RG, Nov 2, 2026: no simulator, no Run the real TC1
    * button): it looks for the TC1 at once, and again whenever the connection drops. Only the app sets
@@ -95,7 +96,7 @@ export class Runtime extends EventEmitter {
   private transitions: Record<string, FileInfo> = {};
   /**
    * Show profiles (RG, Nov 2, 2026): the permanent graphics, green screen and music above are the profile
-   * picked by hand (settings.profileShowId), shared through Google Drive. The list comes from the website.
+   * picked by hand (settings.profileShowId), shared through UT’s Box. The list comes from the website.
    */
   private profiles: ProfileSync;
   private profileList: ProfileList | null = null;
@@ -115,7 +116,7 @@ export class Runtime extends EventEmitter {
   /** A profile has been picked on the Select A Show Profile page since RiGster opened. */
   private profilePicked = false;
   /**
-   * What the profile is doing with Google Drive (uploading, downloading), the last problem, and the files
+   * What the profile is doing with UT’s Box (uploading, downloading), the last problem, and the files
    * waiting to go up because this laptop can't read them right now (their drive isn't plugged in).
    */
   private profileStatus: { working: string | null; error: string | null; waiting: string[] } = { working: null, error: null, waiting: [] };
@@ -173,7 +174,7 @@ export class Runtime extends EventEmitter {
   constructor(private deps: RuntimeDeps) {
     super();
     this.showLog = new ShowLog(deps.store.logsFolder());
-    this.profiles = new ProfileSync(() => ({ siteUrl: this.settings.siteUrl, key: this.settings.key }), deps.store.profileFolder(), deps.driveApi);
+    this.profiles = new ProfileSync(() => ({ siteUrl: this.settings.siteUrl, key: this.settings.key }), deps.store.profileFolder(), { drive: deps.driveApi, box: deps.boxApi });
     this.switcher = this.newSwitcher(DEFAULT_SETTINGS.simulatorAddress);
     this.website.on('change', () => this.changed());
     this.website.on('rundown', () => {
@@ -226,7 +227,7 @@ export class Runtime extends EventEmitter {
     // Graphics attached on the website arrive within 30 seconds (RG, Nov 17, 2026).
     this.graphicsTimer = setInterval(() => void this.syncEpisodeGraphics(), 30_000);
     // A drive plugged in later is noticed by itself: its files get their playable copies.
-    // So do the profile's files waiting to go to Google Drive.
+    // So do the profile's files waiting to go to UT’s Box.
     // A pulled cable can leave the TC1's connection looking open for minutes, so the cable itself is watched.
     if (this.deps.alwaysLive) {
       this.cableTimer = setInterval(() => {
@@ -723,7 +724,7 @@ export class Runtime extends EventEmitter {
     return this.website.show?.id === id ? this.website.show : null;
   }
 
-  /** Loads the picked profile's files as this laptop has them, then checks Google Drive for changes. */
+  /** Loads the picked profile's files as this laptop has them, then checks UT’s Box for changes. */
   private async loadProfile(): Promise<void> {
     const id = this.settings.profileShowId;
     this.permanent = id ? await this.deps.store.permanentFiles(id) : {};
@@ -879,7 +880,7 @@ export class Runtime extends EventEmitter {
     this.changed();
   }
 
-  /** Manual Mode uses a show's green screen: this laptop's copy, or downloaded from Google Drive. */
+  /** Manual Mode uses a show's green screen: this laptop's copy, or downloaded from UT’s Box. */
   private async useShowGreenScreen(showId: string): Promise<void> {
     let file = await this.deps.store.greenScreen(showId);
     if (file && !(await stat(file.path).catch(() => null))) file = null;
@@ -945,7 +946,7 @@ export class Runtime extends EventEmitter {
   }
 
   /**
-   * Brings this laptop's copy of the picked profile and the one in Google Drive together, slot by slot:
+   * Brings this laptop's copy of the picked profile and the one in UT’s Box together, slot by slot:
    * a file added or changed here goes up; one added or changed on another laptop comes down; one removed
    * elsewhere goes here too. After the Drive moves to another account, laptops send it the files they have.
    */
@@ -954,7 +955,7 @@ export class Runtime extends EventEmitter {
     // Without a RiGster key the shows are listed, but their files stay where they are until one is pasted.
     if (!this.settings.key) {
       if (this.profileList?.profiles.some((p) => p.id === this.settings.profileShowId)) {
-        this.profileStatus = { ...this.profileStatus, error: 'Paste a RiGster key to get this show’s files from Google Drive.' };
+        this.profileStatus = { ...this.profileStatus, error: 'Paste a RiGster key to get this show’s files from UT’s Box.' };
         this.changed();
       }
       return;
@@ -980,7 +981,7 @@ export class Runtime extends EventEmitter {
     const showId = this.settings.profileShowId;
     const profile: Profile | undefined = this.profileList?.profiles.find((p) => p.id === showId);
     if (!profile || !this.profileList) return;
-    const online = this.profileList.drive.connected;
+    const online = this.profileList.storage?.ready ?? false;
     const working = (text: string) => {
       this.profileStatus = { ...this.profileStatus, working: text };
       this.changed();
@@ -997,11 +998,11 @@ export class Runtime extends EventEmitter {
       const there = profile.files[slot];
       const label = slot === 'greenScreen' ? 'the green screen' : slot === 'music' ? 'the music' : slot.slice('permanent:'.length);
       try {
-        // Added or changed on this laptop, or the Drive moved to another account: send it up.
+        // Added or changed on this laptop, or still in the old Google Drive (Dec 1, 2026): send it up to Box.
         const sendUp = here && (!here.driveFileId || (there && !there.current && there.driveFileId === here.driveFileId) || (!there && !here.driveFileId));
         if (sendUp && here) {
           if (!online) {
-            problem = 'No Google Drive is connected yet, so the profile’s changes stay on this laptop. An admin connects one on the website’s Usage page.';
+            problem = 'UT’s Box isn’t set up on the website yet, so the profile’s changes stay on this laptop.';
             continue;
           }
           if ((await readable(here.path)) !== 'yes') {
@@ -1014,9 +1015,9 @@ export class Runtime extends EventEmitter {
           if (this.settings.profileShowId === showId && this.slotFile(slot) === here) await this.setSlotFile(slot, { ...here, driveFileId: sent.driveFileId });
           continue;
         }
-        if (there?.current && here?.driveFileId === there.driveFileId && (await readable(here.path)) === 'yes') continue;
-        if (there?.current) {
-          // Added or changed on another laptop: download it.
+        if (there && here?.driveFileId === there.driveFileId && (await readable(here.path)) === 'yes') continue;
+        if (there) {
+          // Added or changed on another laptop (from Box, or the old Google Drive until it's moved): download it.
           working(`Downloading ${label}…`);
           const file = await this.profiles.download(showId, there, (done, total) => working(`Downloading ${label}…${percent(done, total)}`));
           const info = { ...(await readFile(file)), driveFileId: there.driveFileId };
@@ -1035,14 +1036,14 @@ export class Runtime extends EventEmitter {
     }
     this.profileStatus = { working: null, error: problem, waiting };
     if (changedHere) {
-      this.note(`Show profile updated from Google Drive`);
+      this.note(`Show profile updated from UT’s Box`);
       this.rebuild();
       void this.makePlayables();
       if (this.musicTrack && this.switcher.snapshot.status === 'connected') await this.loadSound().catch(() => undefined);
     }
   }
 
-  /** Takes a file out of the picked profile in Google Drive too. */
+  /** Takes a file out of the picked profile online too. */
   private async removeFromProfile(slot: string): Promise<void> {
     const showId = this.settings.profileShowId;
     if (!showId) return;
@@ -1121,7 +1122,7 @@ export class Runtime extends EventEmitter {
         error: this.profileStatus.error,
         waiting: this.profileStatus.waiting.length,
         waitingOn: this.placesOf(this.profileStatus.waiting),
-        drive: this.profileList ? this.profileList.drive.email : null,
+        shared: Boolean(this.profileList?.storage?.ready),
         checked: this.profileList !== null,
       },
       transitions: (['tease', 'lites'] as const).map((which) => {

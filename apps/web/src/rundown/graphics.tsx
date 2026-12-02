@@ -1,12 +1,13 @@
 // The files attached to a rundown's graphics (RG, Nov 17, 2026). Each graphic in a section's Graphics column
-// has a Choose graphic button: the file goes straight from this computer to Google Drive, into the episode's
+// has a Choose graphic button: the file goes straight from this computer to UT's Box (Google Drive until Dec 1, 2026), into the episode's
 // folder, with a progress bar, and then shows beside the graphic. RiGster downloads each one onto its cue.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../lib/api.ts';
-import { graphicFormatProblems, graphicsDeleteDate, isAttachable, isFormatChecked, readVideoFormat, type AttachedGraphic, type Element } from '@tstv/shared';
+import { graphicFormatProblems, graphicsDeleteDate, isAttachable, isFormatChecked, readVideoFormat, uploadToBox, type AttachedGraphic, type BoxUploadTarget, type Element } from '@tstv/shared';
 
 export interface EpisodeGraphics {
-  driveConnected: boolean;
+  /** Whether UT's Box is set up on the website, to keep the graphics in. */
+  storageReady: boolean;
   deleteOn: string | null;
   deletedAt: number | null;
   folderUrl: string | null;
@@ -47,11 +48,13 @@ export function GraphicsProvider({ episodeId, readOnly, onError, children }: { e
     try {
       // An L3, OTSL or OTSR: its format is read first, here, so one in the wrong format can be converted.
       const formatProblems = isFormatChecked(element.type) ? await formatProblemsOf(file) : [];
-      const { uploadUrl } = await api<{ uploadUrl: string }>(`/episodes/${episodeId}/graphics/${element.id}/uploads`, {
+      const { upload } = await api<{ upload: BoxUploadTarget }>(`/episodes/${episodeId}/graphics/${element.id}/uploads`, {
         method: 'POST',
         body: { fileName: file.name, size: file.size, type: file.type || 'application/octet-stream', elementType: element.type },
       });
-      const driveFileId = await sendToDrive(uploadUrl, file, progress);
+      // Straight from this computer to Box, with a key that can only upload into the episode's folder.
+      const source = { name: file.name, size: file.size, read: async (start: number, end: number) => new Uint8Array(await file.slice(start, end).arrayBuffer()) };
+      const driveFileId = await uploadToBox(upload, source, (done, total) => progress(Math.round((done / total) * 100)));
       const done = await api<{ graphics: AttachedGraphic[] }>(`/episodes/${episodeId}/graphics/${element.id}`, {
         method: 'POST',
         body: { driveFileId, elementType: element.type, formatProblems },
@@ -77,7 +80,7 @@ export function GraphicsProvider({ episodeId, readOnly, onError, children }: { e
 
   const remove = async (element: Element) => {
     const attached = data?.graphics.find((g) => g.elementId === element.id);
-    if (!attached || !confirm(`Delete ${attached.fileName} from this graphic? It’s deleted from Google Drive for good.`)) return;
+    if (!attached || !confirm(`Delete ${attached.fileName} from this graphic? It’s deleted from Box.`)) return;
     try {
       const done = await api<{ graphics: AttachedGraphic[] }>(`/episodes/${episodeId}/graphics/${element.id}`, { method: 'DELETE' });
       setData((d) => (d ? { ...d, graphics: done.graphics } : d));
@@ -86,7 +89,7 @@ export function GraphicsProvider({ episodeId, readOnly, onError, children }: { e
     }
   };
 
-  const canChange = !readOnly && !data?.deletedAt && data?.driveConnected === true;
+  const canChange = !readOnly && !data?.deletedAt && data?.storageReady === true;
   return <GraphicsContext.Provider value={{ episodeId, data, sending, canChange, choose, remove: (e) => void remove(e) }}>{children}</GraphicsContext.Provider>;
 }
 
@@ -105,27 +108,6 @@ function size(bytes: number): string {
   if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
   if (bytes >= 1e6) return `${Math.round(bytes / 1e6)} MB`;
   return `${Math.max(1, Math.round(bytes / 1e3))} KB`;
-}
-
-/** Sends the file to Google's upload address, reporting progress, and returns the new file's id in the Drive. */
-function sendToDrive(uploadUrl: string, file: File, progress: (percent: number) => void): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('PUT', uploadUrl);
-    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
-    xhr.upload.onprogress = (e) => e.lengthComputable && progress(Math.round((e.loaded / e.total) * 100));
-    xhr.onload = () => {
-      try {
-        const id = (JSON.parse(xhr.responseText) as { id?: string }).id;
-        if (xhr.status >= 200 && xhr.status < 300 && id) return resolve(id);
-      } catch {
-        // Falls through to the error below.
-      }
-      reject(new Error(`Google Drive answered ${xhr.status}.`));
-    };
-    xhr.onerror = () => reject(new Error('the connection to Google Drive dropped. Try again.'));
-    xhr.send(file);
-  });
 }
 
 /** Beside a graphic in the Graphics column: Choose graphic, its progress, or its file with Replace and ×. */
@@ -185,22 +167,22 @@ export function GraphicFile({ element }: { element: Element }) {
   );
 }
 
-/** For the episode's details: when its graphics folder in Google Drive is deleted (two weeks after air). */
+/** For the episode's details: when its graphics folder in Box is deleted (two weeks after air). */
 export function GraphicsDeleteNote({ airDate, formatDate }: { airDate: string; formatDate: (d: string) => string }) {
   const graphics = useContext(GraphicsContext);
-  if (!graphics?.data?.driveConnected) return null;
+  if (!graphics?.data?.storageReady) return null;
   const { deletedAt, folderUrl, graphics: files } = graphics.data;
   const on = graphicsDeleteDate(airDate);
   return (
     <p className="muted small graphics-note">
       {deletedAt ? (
-        <>Its graphics were deleted from Google Drive on {new Date(deletedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}, two weeks after it aired.</>
+        <>Its graphics were deleted from Box on {new Date(deletedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}, two weeks after it aired.</>
       ) : on ? (
         <>
-          Graphics in Google Drive{files.length ? ` (${files.length})` : ''}: deleted on <strong>{formatDate(on)}</strong>, two weeks after the air date.
+          Graphics in Box{files.length ? ` (${files.length})` : ''}: deleted on <strong>{formatDate(on)}</strong>, two weeks after the air date.
         </>
       ) : (
-        <>Graphics in Google Drive are deleted two weeks after the air date: set an air date to schedule it.</>
+        <>Graphics in Box are deleted two weeks after the air date: set an air date to schedule it.</>
       )}
       {folderUrl && !deletedAt && (
         <>
@@ -225,7 +207,7 @@ function GraphicPreviewButton({ episodeId, element, file }: { episodeId: string;
       {open && (
         <GraphicPreview
           src={`/api/episodes/${episodeId}/graphics/${element.id}/media`}
-          drivePlayer={`/episodes/${episodeId}/graphics/${element.id}/drive-player`}
+          playerRoute={`/episodes/${episodeId}/graphics/${element.id}/player`}
           file={file}
           label={`${element.type}${element.name ? ` ${element.name}` : ''}`}
           onClose={() => setOpen(false)}
@@ -256,10 +238,10 @@ function clock(seconds: number): string {
  * A graphic playing in a window over the rundown (RG, Nov 17, 2026), on a checkerboard so its see-through
  * parts show: play and pause, a bar to drag through it, and back or forward 10 seconds. Space plays and
  * pauses, ← and → skip 10 seconds, and Escape closes it. In a browser that can't play the file (Chrome and
- * Apple ProRes), it shows Google Drive's own player instead, as Drive does: Google's copy, with a black
- * background where the graphic is see-through, and Drive's own controls (RG, Nov 17, 2026).
+ * Apple ProRes), it shows Box's own player instead (Google Drive's before Dec 1, 2026): Box's copy, which
+ * may show black where the graphic is see-through, with its own controls (RG, Nov 17, 2026).
  */
-export function GraphicPreview({ src, drivePlayer, file, label, onClose }: { src: string; drivePlayer: string; file: AttachedGraphic; label: string; onClose: () => void }) {
+export function GraphicPreview({ src, playerRoute, file, label, onClose }: { src: string; playerRoute: string; file: AttachedGraphic; label: string; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -267,15 +249,15 @@ export function GraphicPreview({ src, drivePlayer, file, label, onClose }: { src
   const [length, setLength] = useState(0);
   const image = isImage(file.fileName);
   const [cannotPlay, setCannotPlay] = useState(() => !image && cannotPlayHere(file.fileName));
-  /** Google Drive's player for the file, once the website has shared it; or why it couldn't. */
-  const [player, setPlayer] = useState<{ url: string } | { error: string } | null>(null);
+  /** Box's player for the file (or Drive's, for one not moved yet), or why it couldn't. */
+  const [player, setPlayer] = useState<{ url: string; whose: string } | { error: string } | null>(null);
   useEffect(() => {
     if (!cannotPlay || player) return;
-    api<{ playerUrl: string }>(drivePlayer, { method: 'POST' }).then(
-      (r) => setPlayer({ url: r.playerUrl }),
+    api<{ playerUrl: string; player?: string }>(playerRoute, { method: 'POST' }).then(
+      (r) => setPlayer({ url: r.playerUrl, whose: r.player === 'drive' ? 'Google Drive' : 'Box' }),
       (e: unknown) => setPlayer({ error: e instanceof Error ? e.message : String(e) }),
     );
-  }, [cannotPlay, player, drivePlayer]);
+  }, [cannotPlay, player, playerRoute]);
 
   useEffect(() => {
     if (dialog.current && !dialog.current.open) dialog.current.showModal();
@@ -315,15 +297,15 @@ export function GraphicPreview({ src, drivePlayer, file, label, onClose }: { src
           <img src={src} alt={file.fileName} />
         ) : cannotPlay ? (
           player && 'url' in player ? (
-            <iframe className="graphic-preview-drive" src={player.url} title={`Google Drive’s player for ${file.fileName}`} allow="autoplay; fullscreen" />
+            <iframe className="graphic-preview-drive" src={player.url} title={`${player.whose}’s player for ${file.fileName}`} allow="autoplay; fullscreen" />
           ) : (
             <p className="graphic-preview-note">
               {player && 'error' in player ? (
                 <>
-                  Google Drive’s player isn’t available: {player.error} Apple ProRes graphics (.mov) play in <strong>Safari</strong> on a Mac.
+                  Box’s player isn’t available: {player.error} Apple ProRes graphics (.mov) play in <strong>Safari</strong> on a Mac.
                 </>
               ) : (
-                'Opening Google Drive’s player…'
+                'Opening Box’s player…'
               )}
             </p>
           )
@@ -345,8 +327,8 @@ export function GraphicPreview({ src, drivePlayer, file, label, onClose }: { src
       </div>
       {cannotPlay && player && 'url' in player && (
         <p className="graphic-preview-drive-note muted small">
-          Google Drive’s copy, as on Drive: it has no see-through parts, so they show black. If it says it’s still being processed, Google is preparing it: try
-          again in a few minutes. <strong>Safari</strong> on a Mac plays the original, see-through parts and all.
+          {player.whose}’s copy of the graphic: see-through parts may show black. If it says it’s still being prepared, try again in a few minutes.{' '}
+          <strong>Safari</strong> on a Mac plays the original, see-through parts and all.
         </p>
       )}
       {!image && !cannotPlay && (

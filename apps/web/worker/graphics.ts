@@ -1,13 +1,17 @@
 // The graphics attached to a rundown (RG, Nov 17, 2026). Each item in a section's Graphics column has a
-// Choose Graphic button: the browser sends the file straight to Google Drive, into the episode's folder
-// (see drive-layout.ts), and the website remembers which file goes with which item. RiGster, with the
-// episode's RiGster key, gets the list and downloads each file onto its cue. The episode's folder is
-// deleted for good two weeks after its air date (deleteAiredGraphics, run every morning).
+// Choose Graphic button: the browser sends the file straight to UT's Box (Google Drive until Dec 1, 2026),
+// into the episode's folder (see storage.ts), and the website remembers which file goes with which item.
+// RiGster, with the episode's RiGster key, gets the list and downloads each file onto its cue. The episode's
+// folder is deleted two weeks after its air date (deleteAiredGraphics, run every morning).
+//
+// Files still in Google Drive (attached before the move to Box, until they're moved) still preview and
+// delete from there.
 import type { Hono } from 'hono';
 import { graphicsDeleteDate, isAttachable, isFormatChecked, type AttachedGraphic } from '@tstv/shared';
 import { CONVERSION_TIMEOUT_MS, convertGraphic } from './conversions.ts';
-import { deleteForever, DriveError, fileInfo, shareByLink, startUpload } from './drive.ts';
-import { episodeFolder, openDrive } from './drive-layout.ts';
+import { deleteForever } from './drive.ts';
+import { openDrive } from './drive-layout.ts';
+import { deleteFile, deleteFolder, episodeFolder, fileContents, fileInfo, openStore, playerUrl, StorageError, storeIdentity, uploadTarget } from './storage.ts';
 import type { Env, User } from './env.ts';
 
 type App = Hono<{ Bindings: Env; Variables: { user: User } }>;
@@ -20,9 +24,11 @@ export function mediaType(fileName: string): string {
   return types[ext] ?? 'application/octet-stream';
 }
 
-const NO_DRIVE = 'No Google Drive is connected yet. An admin connects one on the website’s Usage page.';
+const NO_STORAGE = 'UT’s Box isn’t set up on the website yet.';
+const STORAGE_DOWN = 'UT’s Box didn’t answer.';
+const problem = (e: unknown) => (e instanceof StorageError ? e.message : STORAGE_DOWN);
 
-function graphicJson(r: Record<string, unknown>): AttachedGraphic {
+function graphicJson(r: Record<string, unknown>, box: string | null): AttachedGraphic {
   // A conversion that never reported back counts as failed, so the graphic doesn't say Converting forever.
   const started = r.conversion_started as number | null;
   const stuck = started !== null && started !== undefined && Date.now() - started > CONVERSION_TIMEOUT_MS;
@@ -37,6 +43,7 @@ function graphicJson(r: Record<string, unknown>): AttachedGraphic {
     md5: (r.md5 as string | null) ?? null,
     uploadedBy: (r.uploaded_by_name as string | null) ?? null,
     uploadedAt: Number(r.uploaded_at),
+    storage: box !== null && r.email === box ? 'box' : 'drive',
   };
 }
 
@@ -48,7 +55,8 @@ async function attached(env: Env, episodeId: string): Promise<AttachedGraphic[]>
   )
     .bind(episodeId)
     .all<Record<string, unknown>>();
-  return results.map(graphicJson);
+  const box = storeIdentity(env);
+  return results.map((r) => graphicJson(r, box));
 }
 
 /**
@@ -63,19 +71,23 @@ export function registerGraphicsRoutes(app: App, visibleEpisode: VisibleEpisode)
   app.get('/episodes/:id/graphics', async (c) => {
     const episode = await visibleEpisode(c.env, c.get('user'), c.req.param('id'));
     if (!episode) return c.json({ error: 'Episode not found.' }, 404);
-    const drive = await c.env.DB.prepare('SELECT email FROM drive_link WHERE id = 1').first<{ email: string }>();
-    const folder = await c.env.DB.prepare('SELECT folder_id FROM episode_drive_folders WHERE episode_id = ?').bind(episode.id).first<{ folder_id: string }>();
+    const folder = await c.env.DB.prepare('SELECT folder_id FROM episode_drive_folders WHERE episode_id = ? AND email = ?')
+      .bind(episode.id, storeIdentity(c.env))
+      .first<{ folder_id: string }>();
     return c.json({
-      driveConnected: drive !== null,
+      storageReady: Boolean(c.env.BOX_CLIENT_ID && c.env.BOX_CLIENT_SECRET),
       deleteOn: graphicsDeleteDate(episode.air_date as string | null),
       deletedAt: (episode.graphics_deleted_at as number | null) ?? null,
-      // The folder itself is in the admin's Drive, so only admins get its link.
-      folderUrl: c.get('user').isAdmin && folder ? `https://drive.google.com/drive/folders/${folder.folder_id}` : null,
+      // The folder is in RG's UT Box, so only admins get its link.
+      folderUrl: c.get('user').isAdmin && folder ? `https://utexas.app.box.com/folder/${folder.folder_id}` : null,
       graphics: await attached(c.env, String(episode.id)),
     });
   });
 
-  /** Starts sending a file for one of the rundown's graphics. The browser then sends it straight to Google. */
+  /**
+   * Starts sending a file for one of the rundown's graphics: the browser gets a key that can only upload into
+   * the episode's folder in Box, for an hour, and sends the file straight there.
+   */
   app.post('/episodes/:id/graphics/:elementId/uploads', async (c) => {
     const episode = await visibleEpisode(c.env, c.get('user'), c.req.param('id'));
     if (!episode) return c.json({ error: 'Episode not found.' }, 404);
@@ -89,14 +101,12 @@ export function registerGraphicsRoutes(app: App, visibleEpisode: VisibleEpisode)
     const size = Number(body.size);
     if (!fileName || !Number.isFinite(size) || size <= 0) return c.json({ error: 'The file’s name or size is missing.' }, 400);
     try {
-      const open = await openDrive(c.env);
-      if (!open) return c.json({ error: NO_DRIVE }, 409);
-      const folder = await episodeFolder(c.env, open.token, open.drive, String(episode.id));
-      const origin = new URL(c.req.url).origin;
-      const uploadUrl = await startUpload(open.token, folder, { name: fileName, size, type: String(body.type || 'application/octet-stream') }, fetch, origin);
-      return c.json({ uploadUrl });
+      const store = await openStore(c.env);
+      if (!store) return c.json({ error: NO_STORAGE }, 409);
+      const folder = await episodeFolder(c.env, store, String(episode.id));
+      return c.json({ upload: await uploadTarget(store, folder) });
     } catch (e) {
-      return c.json({ error: e instanceof DriveError ? e.message : 'Google Drive didn’t answer.' }, 502);
+      return c.json({ error: problem(e) }, 502);
     }
   });
 
@@ -111,39 +121,34 @@ export function registerGraphicsRoutes(app: App, visibleEpisode: VisibleEpisode)
     // The browser says the graphic's type and, for an L3, OTSL or OTSR, what's wrong with the file's format.
     const body = await c.req.json<{ driveFileId?: string; elementType?: string; formatProblems?: string[] }>().catch(() => ({}) as Record<string, never>);
     try {
-      const open = await openDrive(c.env);
-      if (!open) return c.json({ error: NO_DRIVE }, 409);
-      const folder = await episodeFolder(c.env, open.token, open.drive, String(episode.id));
-      const file = await fileInfo(open.token, String(body.driveFileId ?? ''));
-      if (!file || file.trashed || !file.parents.includes(folder)) return c.json({ error: 'That file isn’t in the episode’s folder in the Drive.' }, 400);
+      const store = await openStore(c.env);
+      if (!store) return c.json({ error: NO_STORAGE }, 409);
+      const folder = await episodeFolder(c.env, store, String(episode.id));
+      const file = await fileInfo(store, String(body.driveFileId ?? ''));
+      if (!file || file.trashed || file.parent !== folder) return c.json({ error: 'That file isn’t in the episode’s folder in Box.' }, 400);
       const before = await c.env.DB.prepare('SELECT drive_file_id, email FROM episode_graphics WHERE episode_id = ? AND element_id = ?')
         .bind(episode.id, elementId)
         .first<{ drive_file_id: string; email: string }>();
       await c.env.DB.prepare(
         'INSERT OR REPLACE INTO episode_graphics (episode_id, element_id, email, drive_file_id, file_name, size, md5, uploaded_by, uploaded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       )
-        .bind(episode.id, elementId, open.drive.email, file.id, file.name, file.size, file.md5, user.id, Date.now())
+        .bind(episode.id, elementId, store.identity, file.id, file.name, file.size, file.hash, user.id, Date.now())
         .run();
       await c.env.DB.prepare('DELETE FROM graphic_conversions WHERE episode_id = ? AND element_id = ?').bind(episode.id, elementId).run();
-      if (before && before.drive_file_id !== file.id && before.email === open.drive.email) await deleteForever(open.token, before.drive_file_id).catch(() => undefined);
-      // Shared by link, for Google Drive's own player in the preview window; if it doesn't work now, the
-      // preview tries again.
-      if (await shareByLink(open.token, file.id).then(() => true, () => false)) {
-        await c.env.DB.prepare('UPDATE episode_graphics SET shared = 1 WHERE episode_id = ? AND element_id = ?').bind(episode.id, elementId).run();
-      }
+      if (before && before.drive_file_id !== file.id) await removeStored(c.env, before).catch(() => undefined);
       // An L3, OTSL or OTSR not in the right format is converted on GitHub's machines (RG, Nov 17, 2026).
       const problems = Array.isArray(body.formatProblems) ? body.formatProblems : [];
       if (isFormatChecked(String(body.elementType ?? '')) && problems.length) await convertGraphic(c.env, String(episode.id), elementId, file.id);
       return c.json({ graphics: await attached(c.env, String(episode.id)) });
     } catch (e) {
-      return c.json({ error: e instanceof DriveError ? e.message : 'Google Drive didn’t answer.' }, 502);
+      return c.json({ error: problem(e) }, 502);
     }
   });
 
   /**
-   * The graphic's file, streamed from the Drive for its preview window (RG, Nov 17, 2026). Seeking works:
-   * the browser's Range header goes to Google, and the part asked for comes back. Anyone who can see the
-   * episode can preview it, though the file is in the admin's Drive.
+   * The graphic's file, streamed from Box for its preview window (RG, Nov 17, 2026). Seeking works: the
+   * browser's Range header goes to Box, and the part asked for comes back. Anyone who can see the episode
+   * can preview it, though the file is in RG's Box.
    */
   app.get('/episodes/:id/graphics/:elementId/media', async (c) => {
     const episode = await visibleEpisode(c.env, c.get('user'), c.req.param('id'));
@@ -152,44 +157,51 @@ export function registerGraphicsRoutes(app: App, visibleEpisode: VisibleEpisode)
       .bind(episode.id, c.req.param('elementId'))
       .first<{ drive_file_id: string; file_name: string; email: string }>();
     if (!row) return c.json({ error: 'That graphic has no file.' }, 404);
-    const open = await openDrive(c.env).catch(() => null);
-    if (!open || open.drive.email !== row.email) return c.json({ error: NO_DRIVE }, 409);
     const range = c.req.header('Range');
-    const google = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(row.drive_file_id)}?alt=media`, {
-      headers: { Authorization: `Bearer ${open.token}`, ...(range ? { Range: range } : {}) },
-    });
-    if (!google.ok && google.status !== 206) return c.json({ error: `Google Drive answered ${google.status}.` }, 502);
+    let source: Response;
+    try {
+      if (row.email === storeIdentity(c.env)) {
+        const store = await openStore(c.env);
+        if (!store) return c.json({ error: NO_STORAGE }, 409);
+        source = await fileContents(store, row.drive_file_id, range);
+      } else {
+        // Still in Google Drive, from before the move to Box.
+        const open = await openDrive(c.env);
+        if (!open || open.drive.email !== row.email) return c.json({ error: 'That file is in a Google Drive that’s no longer connected.' }, 409);
+        source = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(row.drive_file_id)}?alt=media`, { headers: { Authorization: `Bearer ${open.token}`, ...(range ? { Range: range } : {}) } });
+      }
+    } catch (e) {
+      return c.json({ error: problem(e) }, 502);
+    }
+    if (!source.ok && source.status !== 206) return c.json({ error: `The file’s storage answered ${source.status}.` }, 502);
     const headers = new Headers({ 'Content-Type': mediaType(row.file_name), 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=300' });
     for (const h of ['Content-Length', 'Content-Range']) {
-      const v = google.headers.get(h);
+      const v = source.headers.get(h);
       if (v) headers.set(h, v);
     }
-    return new Response(google.body, { status: google.status, headers });
+    return new Response(source.body, { status: source.status, headers });
   });
 
   /**
-   * Makes sure the graphic's file is shared by link, then gives Google Drive's player for it, for a browser
-   * that can't play the file itself (Chrome and Apple ProRes; RG, Nov 17, 2026). Drive's copy has no
-   * see-through parts, like Drive's own preview.
+   * Box's own player for the graphic's file, for a browser that can't play it itself (Chrome and Apple ProRes;
+   * RG, Nov 17, 2026): a link that works for a minute, so the file needn't be shared with anyone. A file still
+   * in Google Drive gets Drive's player, as before the move.
    */
-  app.post('/episodes/:id/graphics/:elementId/drive-player', async (c) => {
+  app.post('/episodes/:id/graphics/:elementId/player', async (c) => {
     const episode = await visibleEpisode(c.env, c.get('user'), c.req.param('id'));
     if (!episode) return c.json({ error: 'Episode not found.' }, 404);
-    const row = await c.env.DB.prepare('SELECT drive_file_id, email, shared FROM episode_graphics WHERE episode_id = ? AND element_id = ?')
+    const row = await c.env.DB.prepare('SELECT drive_file_id, email FROM episode_graphics WHERE episode_id = ? AND element_id = ?')
       .bind(episode.id, c.req.param('elementId'))
-      .first<{ drive_file_id: string; email: string; shared: number }>();
+      .first<{ drive_file_id: string; email: string }>();
     if (!row) return c.json({ error: 'That graphic has no file.' }, 404);
-    if (!row.shared) {
-      try {
-        const open = await openDrive(c.env);
-        if (!open || open.drive.email !== row.email) return c.json({ error: NO_DRIVE }, 409);
-        await shareByLink(open.token, row.drive_file_id);
-        await c.env.DB.prepare('UPDATE episode_graphics SET shared = 1 WHERE episode_id = ? AND element_id = ?').bind(episode.id, c.req.param('elementId')).run();
-      } catch (e) {
-        return c.json({ error: e instanceof DriveError ? e.message : 'Google Drive didn’t answer.' }, 502);
-      }
+    if (row.email !== storeIdentity(c.env)) return c.json({ playerUrl: `https://drive.google.com/file/d/${encodeURIComponent(row.drive_file_id)}/preview`, player: 'drive' });
+    try {
+      const store = await openStore(c.env);
+      if (!store) return c.json({ error: NO_STORAGE }, 409);
+      return c.json({ playerUrl: await playerUrl(store, row.drive_file_id), player: 'box' });
+    } catch (e) {
+      return c.json({ error: problem(e) }, 502);
     }
-    return c.json({ playerUrl: `https://drive.google.com/file/d/${encodeURIComponent(row.drive_file_id)}/preview` });
   });
 
   /** Takes the file off the graphic (deleted for good, to save space). */
@@ -203,12 +215,20 @@ export function registerGraphicsRoutes(app: App, visibleEpisode: VisibleEpisode)
       .first<{ drive_file_id: string; email: string }>();
     await c.env.DB.prepare('DELETE FROM episode_graphics WHERE episode_id = ? AND element_id = ?').bind(episode.id, elementId).run();
     await c.env.DB.prepare('DELETE FROM graphic_conversions WHERE episode_id = ? AND element_id = ?').bind(episode.id, elementId).run();
-    if (before) {
-      const open = await openDrive(c.env).catch(() => null);
-      if (open && before.email === open.drive.email) await deleteForever(open.token, before.drive_file_id).catch(() => undefined);
-    }
+    if (before) await removeStored(c.env, before).catch(() => undefined);
     return c.json({ graphics: await attached(c.env, String(episode.id)) });
   });
+}
+
+/** Deletes a file that was on a graphic, from Box, or from Google Drive if it's still there. */
+async function removeStored(env: Env, file: { drive_file_id: string; email: string }): Promise<void> {
+  if (file.email === storeIdentity(env)) {
+    const store = await openStore(env);
+    if (store) await deleteFile(store, file.drive_file_id);
+    return;
+  }
+  const open = await openDrive(env);
+  if (open && open.drive.email === file.email) await deleteForever(open.token, file.drive_file_id);
 }
 
 /** For RiGster, with the episode's RiGster key: the files attached to its rundown, by graphic. */
@@ -219,10 +239,15 @@ export async function graphicsForRiGster(env: Env, episodeId: string): Promise<{
 
 /** Deletes an episode's graphics folder for good, and forgets its files (an admin deleting the episode, say). */
 export async function deleteEpisodeGraphics(env: Env, episodeId: string): Promise<void> {
-  const folder = await env.DB.prepare('SELECT folder_id, email FROM episode_drive_folders WHERE episode_id = ?').bind(episodeId).first<{ folder_id: string; email: string }>();
-  if (folder) {
-    const open = await openDrive(env);
-    if (open && open.drive.email === folder.email) await deleteForever(open.token, folder.folder_id);
+  const { results: folders } = await env.DB.prepare('SELECT folder_id, email FROM episode_drive_folders WHERE episode_id = ?').bind(episodeId).all<{ folder_id: string; email: string }>();
+  for (const folder of folders) {
+    if (folder.email === storeIdentity(env)) {
+      const store = await openStore(env);
+      if (store) await deleteFolder(store, folder.folder_id);
+    } else {
+      const open = await openDrive(env);
+      if (open && open.drive.email === folder.email) await deleteForever(open.token, folder.folder_id);
+    }
   }
   await env.DB.prepare('DELETE FROM episode_graphics WHERE episode_id = ?').bind(episodeId).run();
   await env.DB.prepare('DELETE FROM graphic_conversions WHERE episode_id = ?').bind(episodeId).run();
@@ -248,7 +273,7 @@ export async function deleteAiredGraphics(env: Env, today: string): Promise<stri
       await env.DB.prepare('UPDATE episodes SET graphics_deleted_at = ? WHERE id = ?').bind(Date.now(), e.id).run();
       deleted.push(e.id);
     } catch (err) {
-      // Google didn't answer: it's tried again tomorrow.
+      // Box (or the Drive) didn't answer: it's tried again tomorrow.
       console.error(`Couldn't delete the graphics of episode ${e.id}:`, err);
     }
   }
