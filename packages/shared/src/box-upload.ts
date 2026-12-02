@@ -130,7 +130,8 @@ export async function uploadToBox(
 async function uploadWhole(target: BoxUploadTarget, source: UploadSource, name: string, fetchFn: typeof fetch): Promise<string | null> {
   const form = new FormData();
   form.append('attributes', JSON.stringify({ name, parent: { id: target.folderId } }));
-  form.append('file', new Blob([(await source.read(0, source.size)) as BlobPart]), name);
+  // (Cast: browsers and Node describe what a Blob takes differently.)
+  form.append('file', new Blob([(await source.read(0, source.size)) as never]), name);
   const response = await fetchFn(`${target.uploadUrl}/files/content?fields=id`, { method: 'POST', headers: { Authorization: `Bearer ${target.token}` }, body: form });
   if (response.status === 409) return null;
   if (!response.ok) {
@@ -165,7 +166,7 @@ async function uploadInParts(target: BoxUploadTarget, source: UploadSource, name
       const sent = await fetchFn(session.session_endpoints.upload_part, {
         method: 'PUT',
         headers: { ...auth, 'Content-Type': 'application/octet-stream', Digest: `sha=${base64(new Sha1().update(bytes).digest())}`, 'Content-Range': `bytes ${start}-${end - 1}/${source.size}` },
-        body: bytes as BodyInit,
+        body: bytes as never,
       });
       if (!sent.ok) throw new BoxUploadError(`Box didn’t take part of the file: ${sent.status}.`);
       parts.push(((await sent.json()) as { part: unknown }).part);

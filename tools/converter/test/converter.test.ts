@@ -1,5 +1,5 @@
 // The graphic converter that runs on GitHub's machines (RG, Nov 17, 2026), against a pretend website and
-// Google Drive, converting real files with FFmpeg.
+// UT's Box (Dec 1, 2026), converting real files with FFmpeg.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { execFile } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
@@ -19,7 +19,7 @@ let folder: string;
 let server: Server;
 let site: string;
 const SECRET = 'converter-secret';
-/** The pretend Drive's files, and what the website was told when each job finished. */
+/** The pretend Box's files, and what the website was told when each job finished. */
 const drive = new Map<string, Buffer>();
 const jobs: Record<string, { fileName: string; driveFileId: string }> = {};
 const results: Record<string, unknown> = {};
@@ -40,6 +40,7 @@ beforeAll(async () => {
   jobs['job-1'] = { fileName: 'A1_L3_Score.mp4', driveFileId: 'wrong' };
   jobs['job-2'] = { fileName: 'A2_L3_Good.mov', driveFileId: 'right' };
   let next = 1;
+  const sessions = new Map<string, Buffer[]>();
   server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     const chunks: Buffer[] = [];
@@ -57,19 +58,38 @@ beforeAll(async () => {
           results[job[1]] = JSON.parse(body.toString());
           return json(200, { ok: true });
         }
-        return json(200, { ...jobs[job[1]], folderId: 'episode-folder', accessToken: 'drive-token' });
+        const { driveFileId, ...rest } = jobs[job[1]];
+        return json(200, { ...rest, storage: 'box', fileId: driveFileId, folderId: 'episode-folder', accessToken: 'box-token' });
       }
-      if (req.headers.authorization !== 'Bearer drive-token' && !url.pathname.startsWith('/session/')) return json(401, {});
-      const file = /^\/drive\/files\/(.+)$/.exec(url.pathname);
+      if (req.headers.authorization !== 'Bearer box-token') return json(401, {});
+      const file = /^\/box\/files\/(.+)\/content$/.exec(url.pathname);
       if (file) {
         res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
         return res.end(drive.get(decodeURIComponent(file[1])));
       }
-      if (url.pathname === '/upload/files') return json(200, {}, { Location: `${site}/session/${next++}` });
-      if (url.pathname.startsWith('/session/')) {
+      // Box's uploads: small files in one request, big ones in parts.
+      if (url.pathname === '/upload/files/content') {
         const id = `converted-${next++}`;
-        drive.set(id, body);
-        return json(200, { id });
+        const raw = body.toString('latin1');
+        const start = raw.indexOf('\r\n\r\n', raw.indexOf('name="file"')) + 4;
+        const end = raw.lastIndexOf('\r\n--');
+        drive.set(id, body.subarray(start, end));
+        return json(201, { entries: [{ id }] });
+      }
+      if (url.pathname === '/upload/files/upload_sessions') {
+        const id = `s${next++}`;
+        sessions.set(id, []);
+        return json(201, { id, part_size: 8_000_000, session_endpoints: { upload_part: `${site}/upload/sessions/${id}`, commit: `${site}/upload/sessions/${id}/commit` } });
+      }
+      const part = /^\/upload\/sessions\/(s\d+)(\/commit)?$/.exec(url.pathname);
+      if (part && !part[2]) {
+        sessions.get(part[1])!.push(body);
+        return json(200, { part: { part_id: String(sessions.get(part[1])!.length), size: body.length } });
+      }
+      if (part) {
+        const id = `converted-${next++}`;
+        drive.set(id, Buffer.concat(sessions.get(part[1])!));
+        return json(201, { entries: [{ id }] });
       }
       json(404, {});
     });
@@ -90,15 +110,15 @@ async function alphaAt(file: string, x: number, y: number): Promise<number> {
 }
 
 describe('the graphic converter on GitHub’s machines', () => {
-  const options = () => ({ drive: `${site}/drive`, upload: `${site}/upload` });
+  const options = () => ({ box: `${site}/box`, upload: `${site}/upload` });
 
   it('converts a graphic in the wrong format, sends the copy back, and tells the website', async () => {
     expect(await runJob({ url: site, secret: SECRET }, 'job-1', options())).toBe('converted');
-    const told = results['job-1'] as { driveFileId: string; fixes: string[] };
+    const told = results['job-1'] as { fileId: string; fixes: string[] };
     expect(told.fixes).toContain('it’s H264, not ProRes 4444');
     expect(told.fixes).toContain('it has no see-through parts (the black around the graphic is made see-through)');
     const copy = path.join(folder, 'copy.mov');
-    await writeFile(copy, drive.get(told.driveFileId)!);
+    await writeFile(copy, drive.get(told.fileId)!);
     const { stderr } = await run(ffmpeg, ['-hide_banner', '-i', copy]).catch((e: { stderr: string }) => e);
     expect(stderr).toMatch(/prores \(4444\)[^\n]*yuva444p\w*[^\n]*1920x1080[^\n]*29\.97 fps/);
     // The black around the bar is see-through; the bar, and the black box inside it, stay solid.
