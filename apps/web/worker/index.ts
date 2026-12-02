@@ -8,6 +8,7 @@ import { DEFAULT_SHOW_SETTINGS, normalizeShowSettings } from '@tstv/shared';
 import { authRoutes, getSessionUser } from './auth.ts';
 import type { Env, User } from './env.ts';
 import { sendInviteEmail } from './invite-email.ts';
+import { boxSetUp, checkBox } from './box.ts';
 import { registerConversionRoutes } from './conversions.ts';
 import { deleteAiredGraphics, deleteEpisodeGraphics, graphicsForRiGster, registerGraphicsRoutes } from './graphics.ts';
 import { registerProfileRoutes } from './profiles.ts';
@@ -79,6 +80,10 @@ registerProfileRoutes(app);
 registerConversionRoutes(app);
 
 app.use('*', signedIn);
+
+// UT's Box (RG, Dec 1, 2026): whether it's set up, and the check on the Usage page that it works.
+app.get('/box', adminOnly, (c) => c.json({ setUp: boxSetUp(c.env), folderId: c.env.BOX_FOLDER_ID ?? null }));
+app.post('/box/check', adminOnly, async (c) => c.json({ steps: await checkBox(c.env) }));
 
 // The graphics attached to a rundown, kept in Google Drive (RG, Nov 17, 2026).
 registerGraphicsRoutes(app, (env, user, id) => visibleEpisode(env, user, id));

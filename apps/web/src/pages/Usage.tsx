@@ -1,5 +1,6 @@
 // The admin's Usage page: today's Cloudflare usage against the free plan's limits, so the TD can see
 // long before a limit is near. Daily limits reset at 00:00 UTC (7 pm Central in summer, 6 pm in winter).
+import { useState } from 'react';
 import { api, useLoad } from '../lib/api.ts';
 import { timeAgo } from '../lib/format.ts';
 
@@ -93,6 +94,7 @@ export function UsagePage() {
         </>
       )}
       <DriveBox />
+      <BoxCheck />
     </div>
   );
 }
@@ -162,6 +164,69 @@ function DriveBox() {
               Connecting a different Google account’s Drive (like TSTV’s) moves the profiles there: each laptop with RiGster sends that account the files it
               has, the next time it opens a profile.
             </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+interface BoxCheckStep {
+  step: string;
+  ok: boolean;
+  detail: string;
+}
+
+/**
+ * UT's Box, for the show graphics (RG, Dec 1, 2026): a check, against the real Box, that the website's app
+ * signs in, reaches the TSTV Rundowns folder, can write to it, and can make browser upload keys and previews.
+ */
+function BoxCheck() {
+  const { data, error } = useLoad<{ setUp: boolean; folderId: string | null }>('/box');
+  const [steps, setSteps] = useState<BoxCheckStep[] | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const check = async () => {
+    setChecking(true);
+    setFailed(null);
+    try {
+      setSteps((await api<{ steps: BoxCheckStep[] }>('/box/check', { method: 'POST' })).steps);
+    } catch (e) {
+      setFailed(e instanceof Error ? e.message : String(e));
+    } finally {
+      setChecking(false);
+    }
+  };
+  return (
+    <section className="drive-box">
+      <h2>UT’s Box</h2>
+      <p className="muted">
+        For the show graphics, in the <strong>TSTV Rundowns</strong> folder shared with the website’s Box app. Being set up: the graphics are still
+        kept in Google Drive.
+      </p>
+      {error && <p className="error">{error}</p>}
+      {data && !data.setUp && <p className="muted">The Box app’s Client ID and secret aren’t on the website yet.</p>}
+      {data?.setUp && (
+        <>
+          <div className="row">
+            <button className="primary" onClick={check} disabled={checking}>
+              {checking ? 'Checking Box…' : 'Check Box'}
+            </button>
+            {data.folderId && (
+              <a href={`https://utexas.app.box.com/folder/${data.folderId}`} target="_blank" rel="noreferrer">
+                Open the TSTV Rundowns folder
+              </a>
+            )}
+          </div>
+          {failed && <p className="error">{failed}</p>}
+          {steps && (
+            <ul className="box-check">
+              {steps.map((s) => (
+                <li key={s.step} className={s.ok ? 'ok' : 'error'}>
+                  {s.ok ? '✓' : '✗'} <strong>{s.step}</strong>: {s.detail}
+                </li>
+              ))}
+            </ul>
           )}
         </>
       )}

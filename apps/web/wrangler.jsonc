@@ -28,6 +28,10 @@
   "triggers": { "crons": ["0 11 * * *"] },
   "vars": {
     // Only the local .dev.vars file turns this on, and only for localhost.
-    "DEV_LOGIN": "false"
+    "DEV_LOGIN": "false",
+    // UT Austin's Box, for the show graphics (RG, Dec 1, 2026): its enterprise, and the TSTV Rundowns folder
+    // RG shared with the app's service account. Neither is secret; the app's Client ID and secret are secrets.
+    "BOX_ENTERPRISE_ID": "134853",
+    "BOX_FOLDER_ID": "443147531730"
   }
 }

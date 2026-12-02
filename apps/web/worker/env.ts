@@ -17,6 +17,14 @@ export interface Env {
    */
   GITHUB_TOKEN?: string;
   CONVERTER_SECRET?: string;
+  /**
+   * UT Austin's Box, for the show graphics (RG, Dec 1, 2026): the Client Credentials Grant app's Client ID and
+   * secret (secrets), and UT's enterprise and the TSTV Rundowns folder (not secret, in wrangler.jsonc).
+   */
+  BOX_CLIENT_ID?: string;
+  BOX_CLIENT_SECRET?: string;
+  BOX_ENTERPRISE_ID?: string;
+  BOX_FOLDER_ID?: string;
   /** Comma-separated emails that are always allowed in and are admins (the TD). */
   ADMIN_EMAILS?: string;
   /** For the admin's Usage page: the Cloudflare account and a read-only analytics token. */
