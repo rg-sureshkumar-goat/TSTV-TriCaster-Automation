@@ -162,3 +162,27 @@ test('an L3, OTSL or OTSR in the wrong format shows Converting…, then the conv
   await expect(page.getByRole('button', { name: 'Preview A1_OTSL_Map.mov' })).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('.graphic-tag.converted')).toHaveText('Converted');
 });
+
+test('the Usage page moves the files still in the old Google Drive to Box (Dec 2, 2026)', async ({ browser }) => {
+  const page = await signIn(browser, 'RG (TD)');
+  // A pretend Box that's set up, with 68 files still in the Drive; the move starts on GitHub.
+  let left = 68;
+  let started = 0;
+  await page.route('**/api/box', (route) => route.fulfill({ json: { setUp: true, folderId: '443147531730', left: { files: left, bytes: 4_100_000_000, drive: 'tstv@example.com' } } }));
+  await page.route('**/api/box/move', (route) => {
+    started++;
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.getByRole('link', { name: 'Usage' }).click();
+  await expect(page.getByRole('heading', { name: 'UT’s Box' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'The old Google Drive' })).toBeVisible();
+  await expect(page.getByText('68 files are still in the old Google Drive')).toBeVisible();
+  await page.getByRole('button', { name: 'Move them to Box' }).click();
+  await expect(page.getByRole('button', { name: 'Moving…' })).toBeDisabled();
+  await expect(page.getByRole('link', { name: 'its progress is on GitHub' })).toBeVisible();
+  expect(started).toBe(1);
+  // Once it's done, Refresh says so.
+  left = 0;
+  await page.getByRole('button', { name: 'Refresh' }).last().click();
+  await expect(page.getByText('Everything from the old Google Drive is in Box.')).toBeVisible();
+});

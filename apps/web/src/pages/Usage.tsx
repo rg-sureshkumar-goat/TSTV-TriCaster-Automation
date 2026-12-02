@@ -93,8 +93,8 @@ export function UsagePage() {
           </p>
         </>
       )}
-      <DriveBox />
       <BoxCheck />
+      <DriveBox />
     </div>
   );
 }
@@ -110,7 +110,7 @@ interface DriveStatus {
 
 /** What came back from connecting the Drive (Google sends the admin back here). */
 const DRIVE_RESULTS: Record<string, { text: string; ok?: boolean }> = {
-  connected: { text: 'Google Drive connected. RiGster now keeps the shows’ profiles there.', ok: true },
+  connected: { text: 'Google Drive connected. Its files can now be moved to UT’s Box.', ok: true },
   cancelled: { text: 'Connecting Google Drive was cancelled.' },
   expired: { text: 'That took too long. Click Connect Google Drive again.' },
   google: { text: 'Google didn’t finish connecting the Drive. Try again; if it keeps happening, check the Drive setup in docs/PHASE-6.md.' },
@@ -120,23 +120,23 @@ const DRIVE_RESULTS: Record<string, { text: string; ok?: boolean }> = {
 };
 
 /**
- * RiGster's show profiles (Nov 2, 2026): each show's permanent graphics, green screen and tease music
- * are kept in a Google Drive, which an admin connects here, so every laptop with RiGster has them.
+ * The Google Drive the show graphics were kept in (Nov 2 to Dec 1, 2026). It stays connected until its files
+ * are moved to UT's Box (see BoxCheck); the moved files stay in it as a backup.
  */
 function DriveBox() {
   const { data, error, reload } = useLoad<DriveStatus>('/drive');
   const result = DRIVE_RESULTS[new URLSearchParams(window.location.search).get('drive') ?? ''];
   const disconnect = async () => {
-    if (!confirm('Disconnect the Google Drive? RiGster stops getting the shows’ profiles until a Drive is connected again. The files stay in the Drive.')) return;
+    if (!confirm('Disconnect the old Google Drive? Files not moved to UT’s Box yet can’t be moved or downloaded until it’s connected again. The files stay in the Drive.')) return;
     await api('/drive', { method: 'DELETE' });
     reload();
   };
   return (
     <section className="drive-box">
-      <h2>RiGster’s Google Drive</h2>
+      <h2>The old Google Drive</h2>
       <p className="muted">
-        Each show’s permanent graphics, green screen and tease music are kept here, in a <strong>RiGster</strong> folder with a folder for each
-        show, so every laptop with RiGster has them. RiGster can see only the files it puts there, not the rest of the Drive.
+        Where the show graphics were kept until UT’s Box was set up. Keep it connected until everything is moved to Box; the moved files stay in
+        the Drive as a backup.
       </p>
       {result && <p className={result.ok ? 'notice ok' : 'notice'}>{result.text}</p>}
       {error && <p className="error">{error}</p>}
@@ -146,7 +146,7 @@ function DriveBox() {
             <p>
               Connected to <strong>{data.email}</strong>
               {data.connectedAt ? <span className="muted"> since {new Date(data.connectedAt).toLocaleDateString()}</span> : null}.{' '}
-              {data.files} {data.files === 1 ? 'file' : 'files'} in the shows’ profiles ({formatAmount(data.bytes, 'bytes')}).
+              {data.files} {data.files === 1 ? 'file' : 'files'} in the shows’ profiles there ({formatAmount(data.bytes, 'bytes')}).
             </p>
           ) : (
             <p className="muted">No Google Drive is connected yet.</p>
@@ -159,12 +159,6 @@ function DriveBox() {
             )}
             {data.connected && <button onClick={disconnect}>Disconnect</button>}
           </div>
-          {data.connected && (
-            <p className="muted small">
-              Connecting a different Google account’s Drive (like TSTV’s) moves the profiles there: each laptop with RiGster sends that account the files it
-              has, the next time it opens a profile.
-            </p>
-          )}
         </>
       )}
     </section>
@@ -177,12 +171,33 @@ interface BoxCheckStep {
   detail: string;
 }
 
+interface BoxStatus {
+  setUp: boolean;
+  folderId: string | null;
+  /** The files still in the old Google Drive (Dec 2, 2026). */
+  left: { files: number; bytes: number; drive: string | null };
+}
+
 /**
- * UT's Box, for the show graphics (RG, Dec 1, 2026): a check, against the real Box, that the website's app
- * signs in, reaches the TSTV Rundowns folder, can write to it, and can make browser upload keys and previews.
+ * UT's Box, where the show graphics are kept (RG, Dec 1, 2026): a check, against the real Box, that the
+ * website's app signs in, reaches the TSTV Rundowns folder, can write to it, and can make browser upload
+ * keys and previews; and the button that moves the files still in the old Google Drive to Box.
  */
 function BoxCheck() {
-  const { data, error } = useLoad<{ setUp: boolean; folderId: string | null }>('/box');
+  const { data, error, reload } = useLoad<BoxStatus>('/box');
+  const [moving, setMoving] = useState<'starting' | 'started' | null>(null);
+  const [moveError, setMoveError] = useState<string | null>(null);
+  const move = async () => {
+    setMoving('starting');
+    setMoveError(null);
+    try {
+      await api('/box/move', { method: 'POST' });
+      setMoving('started');
+    } catch (e) {
+      setMoveError(e instanceof Error ? e.message : String(e));
+      setMoving(null);
+    }
+  };
   const [steps, setSteps] = useState<BoxCheckStep[] | null>(null);
   const [checking, setChecking] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -201,8 +216,8 @@ function BoxCheck() {
     <section className="drive-box">
       <h2>UT’s Box</h2>
       <p className="muted">
-        For the show graphics, in the <strong>TSTV Rundowns</strong> folder shared with the website’s Box app. Being set up: the graphics are still
-        kept in Google Drive.
+        The show graphics are kept here, in the <strong>TSTV Rundowns</strong> folder shared with the website’s Box app: a folder for each show, with
+        its <strong>Permanent</strong> folder (the show profile RiGster uses) and a folder for each episode’s rundown graphics.
       </p>
       {error && <p className="error">{error}</p>}
       {data && !data.setUp && <p className="muted">The Box app’s Client ID and secret aren’t on the website yet.</p>}
@@ -219,6 +234,34 @@ function BoxCheck() {
             )}
           </div>
           {failed && <p className="error">{failed}</p>}
+          {data.left.files > 0 && (
+            <div className="box-move">
+              <p>
+                <strong>
+                  {data.left.files} {data.left.files === 1 ? 'file is' : 'files are'} still in the old Google Drive
+                </strong>{' '}
+                ({formatAmount(data.left.bytes, 'bytes')}): show profile files and rundown graphics. Moving them copies each into the same folders in
+                Box; the Drive keeps its copies as a backup.
+              </p>
+              <div className="row">
+                <button className="primary" onClick={move} disabled={moving !== null}>
+                  {moving === 'starting' ? 'Starting…' : moving === 'started' ? 'Moving…' : 'Move them to Box'}
+                </button>
+                {moving === 'started' && <button onClick={reload}>Refresh</button>}
+              </div>
+              {moving === 'started' && (
+                <p className="muted small">
+                  Moving on GitHub’s machines: a few minutes for each gigabyte. Refresh to see what’s left;{' '}
+                  <a href="https://github.com/rg-sureshkumar-goat/TSTV-TriCaster-Automation/actions/workflows/move-to-box.yml" target="_blank" rel="noreferrer">
+                    its progress is on GitHub
+                  </a>
+                  . Anything that couldn’t move stays in the Drive: press the button again to retry it.
+                </p>
+              )}
+              {moveError && <p className="error">{moveError}</p>}
+            </div>
+          )}
+          {data.left.files === 0 && data.left.drive && <p className="muted small">✓ Everything from the old Google Drive is in Box.</p>}
           {steps && (
             <ul className="box-check">
               {steps.map((s) => (
