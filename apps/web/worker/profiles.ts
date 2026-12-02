@@ -1,13 +1,15 @@
-// RiGster's show profiles (Nov 2, 2026): each show's permanent graphics, green screen and tease music,
-// kept in a Google Drive so any laptop with RiGster has them. An admin connects the Drive here (Usage
-// page); RiGster, with any episode's RiGster key, lists the shows' profiles, uploads files straight to
-// Google, and downloads them. See drive.ts.
+// RiGster's show profiles (Nov 2, 2026): each show's permanent graphics, green screen and tease music, kept
+// online so any laptop with RiGster has them: in UT's Box since Dec 1, 2026 (each show's Permanent folder;
+// see storage.ts), in a Google Drive before. RiGster, with any episode's RiGster key, lists the shows'
+// profiles, uploads files straight to Box, and downloads them. The Google Drive connection stays (Usage
+// page) for the files not yet moved to Box.
 import { Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { normalizeShowSettings } from '@tstv/shared';
 import { base64url, cookieOptions, decodeJwtPayload, getSessionUser, randomToken } from './auth.ts';
-import { accessToken, DRIVE_SCOPE, DriveError, fileInfo, isSlot, makeFolder, startUpload, trash } from './drive.ts';
-import { openDrive, permanentFolder, ROOT_FOLDER } from './drive-layout.ts';
+import { accessToken, DRIVE_SCOPE, isSlot, makeFolder, trash } from './drive.ts';
+import { ROOT_FOLDER } from './drive-layout.ts';
+import { deleteFile, fileInfo, openStore, permanentFolder, StorageError, storeIdentity, uploadTarget } from './storage.ts';
 import type { Env, User } from './env.ts';
 
 type App = Hono<{ Bindings: Env; Variables: { user: User } }>;
@@ -135,12 +137,18 @@ export function registerProfileRoutes(app: App): void {
     await next();
   });
 
-  /** Every show, with its profile's files. current is false for a file still in a Drive that's no longer connected. */
+  /**
+   * Every show, with its profile's files. current is true for a file in UT's Box: one still in Google Drive
+   * is sent to Box again by a RiGster that has it (or moved there from the Usage page).
+   */
   app.get('/app/profiles', async (c) => {
     const drive = await link(c.env);
+    const box = storeIdentity(c.env);
     const { results: shows } = await c.env.DB.prepare('SELECT id, name, settings, logo FROM shows ORDER BY name COLLATE NOCASE').all<{ id: string; name: string; settings: string; logo: string | null }>();
     const { results: files } = await c.env.DB.prepare('SELECT * FROM show_profile_files').all<Record<string, unknown>>();
     return c.json({
+      // Where the files are (Dec 1, 2026): RiGster 1.0.6 and later download them from Box with /app/storage-token.
+      storage: { kind: 'box', ready: Boolean(c.env.BOX_CLIENT_ID && c.env.BOX_CLIENT_SECRET) },
       drive: { connected: drive !== null, email: drive?.email ?? null },
       profiles: shows.map((s) => ({
         id: s.id,
@@ -151,13 +159,24 @@ export function registerProfileRoutes(app: App): void {
         files: Object.fromEntries(
           files
             .filter((f) => f.show_id === s.id)
-            .map((f) => [String(f.slot), { driveFileId: f.drive_file_id, fileName: f.file_name, size: f.size, md5: f.md5 ?? null, updatedAt: f.updated_at, current: drive !== null && f.email === drive.email }]),
+            .map((f) => [String(f.slot), { driveFileId: f.drive_file_id, fileName: f.file_name, size: f.size, md5: f.md5 ?? null, updatedAt: f.updated_at, current: f.email === box, storage: f.email === box ? 'box' : 'drive' }]),
         ),
       })),
     });
   });
 
-  /** An hour's access to RiGster's files in the Drive, for downloading and sending them. */
+  /** An hour's access to the show graphics in UT's Box (Dec 1, 2026), for RiGster to download them. */
+  app.get('/app/storage-token', async (c) => {
+    try {
+      const store = await openStore(c.env);
+      if (!store) return c.json({ error: 'UT’s Box isn’t set up on the website yet.' }, 409);
+      return c.json({ kind: 'box', token: store.token, expiresAt: Date.now() + 45 * 60_000 });
+    } catch (e) {
+      return c.json({ error: e instanceof StorageError ? e.message : 'UT’s Box didn’t answer.' }, 502);
+    }
+  });
+
+  /** An hour's access to RiGster's files still in the Google Drive (before Dec 1, 2026), for downloading them. */
   app.get('/app/drive-token', async (c) => {
     const drive = await link(c.env);
     if (!drive) return c.json({ error: 'No Google Drive is connected yet. An admin connects one on the website’s Usage page.' }, 409);
@@ -168,7 +187,7 @@ export function registerProfileRoutes(app: App): void {
     }
   });
 
-  /** Starts sending a file into a show's folder. RiGster then sends it straight to Google. */
+  /** Starts sending a file into a show's Permanent folder in Box: RiGster gets a key that can only upload there. */
   app.post('/app/profiles/:showId/uploads', async (c) => {
     const body = await c.req.json<{ slot?: string; fileName?: string; size?: number; type?: string }>().catch(() => ({}) as Record<string, never>);
     const show = await showFor(c.env, c.req.param('showId'));
@@ -179,18 +198,16 @@ export function registerProfileRoutes(app: App): void {
     const size = Number(body.size);
     if (!fileName || !Number.isFinite(size) || size <= 0) return c.json({ error: 'The file’s name or size is missing.' }, 400);
     try {
-      const open = await openDrive(c.env);
-      if (!open) return c.json({ error: 'No Google Drive is connected yet. An admin connects one on the website’s Usage page.' }, 409);
-      const { drive, token } = open;
-      const folder = await permanentFolder(c.env, token, drive, show);
-      const uploadUrl = await startUpload(token, folder, { name: fileName, size, type: String(body.type || 'application/octet-stream') });
-      return c.json({ uploadUrl });
+      const store = await openStore(c.env);
+      if (!store) return c.json({ error: 'UT’s Box isn’t set up on the website yet.' }, 409);
+      const folder = await permanentFolder(c.env, store, show);
+      return c.json({ upload: await uploadTarget(store, folder) });
     } catch (e) {
-      return c.json({ error: e instanceof DriveError ? e.message : 'Google Drive didn’t answer.' }, 502);
+      return c.json({ error: e instanceof StorageError ? e.message : 'UT’s Box didn’t answer.' }, 502);
     }
   });
 
-  /** Puts a file RiGster sent into the show's profile, in place of the one before (which goes to the Drive's trash). */
+  /** Puts a file RiGster sent into the show's profile, in place of the one before (which is deleted). */
   app.post('/app/profiles/:showId/files', async (c) => {
     const body = await c.req.json<{ slot?: string; driveFileId?: string }>().catch(() => ({}) as Record<string, never>);
     const show = await showFor(c.env, c.req.param('showId'));
@@ -198,39 +215,43 @@ export function registerProfileRoutes(app: App): void {
     const slot = String(body.slot ?? '');
     if (!isSlot(slot, show.permanentGraphics)) return c.json({ error: 'That isn’t one of this show’s profile’s files.' }, 400);
     try {
-      const open = await openDrive(c.env);
-      if (!open) return c.json({ error: 'No Google Drive is connected yet.' }, 409);
-      const { drive, token } = open;
-      const folder = await permanentFolder(c.env, token, drive, show);
-      const file = await fileInfo(token, String(body.driveFileId ?? ''));
-      if (!file || file.trashed || !file.parents.includes(folder)) return c.json({ error: 'That file isn’t in the show’s Permanent folder in the Drive.' }, 400);
+      const store = await openStore(c.env);
+      if (!store) return c.json({ error: 'UT’s Box isn’t set up on the website yet.' }, 409);
+      const folder = await permanentFolder(c.env, store, show);
+      const file = await fileInfo(store, String(body.driveFileId ?? ''));
+      if (!file || file.trashed || file.parent !== folder) return c.json({ error: 'That file isn’t in the show’s Permanent folder in Box.' }, 400);
       const before = await c.env.DB.prepare('SELECT drive_file_id, email FROM show_profile_files WHERE show_id = ? AND slot = ?').bind(show.id, slot).first<{ drive_file_id: string; email: string }>();
       await c.env.DB.prepare(
         'INSERT OR REPLACE INTO show_profile_files (show_id, slot, email, drive_file_id, file_name, size, md5, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       )
-        .bind(show.id, slot, drive.email, file.id, file.name, file.size, file.md5, Date.now())
+        .bind(show.id, slot, store.identity, file.id, file.name, file.size, file.hash, Date.now())
         .run();
-      if (before && before.drive_file_id !== file.id && before.email === drive.email) await trash(token, before.drive_file_id);
-      return c.json({ ok: true, file: { driveFileId: file.id, fileName: file.name, size: file.size, md5: file.md5, current: true } });
+      if (before && before.drive_file_id !== file.id) await removeProfileFile(c.env, before).catch(() => undefined);
+      return c.json({ ok: true, file: { driveFileId: file.id, fileName: file.name, size: file.size, md5: file.hash, current: true, storage: 'box' } });
     } catch (e) {
-      return c.json({ error: e instanceof DriveError ? e.message : 'Google Drive didn’t answer.' }, 502);
+      return c.json({ error: e instanceof StorageError ? e.message : 'UT’s Box didn’t answer.' }, 502);
     }
   });
 
-  /** Takes a file out of the show's profile (it goes to the Drive's trash). */
+  /** Takes a file out of the show's profile (it's deleted from Box, or the Drive if it's still there). */
   app.delete('/app/profiles/:showId/files/:slot', async (c) => {
     const showId = c.req.param('showId');
     const slot = decodeURIComponent(c.req.param('slot'));
     const before = await c.env.DB.prepare('SELECT drive_file_id, email FROM show_profile_files WHERE show_id = ? AND slot = ?').bind(showId, slot).first<{ drive_file_id: string; email: string }>();
     await c.env.DB.prepare('DELETE FROM show_profile_files WHERE show_id = ? AND slot = ?').bind(showId, slot).run();
-    const drive = await link(c.env);
-    if (before && drive && before.email === drive.email) {
-      try {
-        await trash((await accessToken(drive.refresh_token, client(c.env))).token, before.drive_file_id);
-      } catch {
-        // Out of the profile either way; the file can be deleted in the Drive by hand.
-      }
-    }
+    // Out of the profile either way; the file can be deleted by hand if this fails.
+    if (before) await removeProfileFile(c.env, before).catch(() => undefined);
     return c.json({ ok: true });
   });
+}
+
+/** Deletes a profile file from Box, or from the Google Drive if it's still there. */
+async function removeProfileFile(env: Env, file: { drive_file_id: string; email: string }): Promise<void> {
+  if (file.email === storeIdentity(env)) {
+    const store = await openStore(env);
+    if (store) await deleteFile(store, file.drive_file_id);
+    return;
+  }
+  const drive = await link(env);
+  if (drive && drive.email === file.email) await trash((await accessToken(drive.refresh_token, client(env))).token, file.drive_file_id);
 }

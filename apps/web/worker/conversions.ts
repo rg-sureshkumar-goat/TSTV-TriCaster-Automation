@@ -2,12 +2,11 @@
 // graphic's format before it's uploaded (see readVideoFormat); one that isn't 1080p, 29.97, ProRes 4444 with
 // alpha in a QuickTime .mov is uploaded as it is, and then the website starts the repository's
 // convert-graphic workflow with a job id. The GitHub machine asks for the job (the file, its folder and an
-// hour's access to the Drive), converts it, sends the copy to the same folder, and reports back; the copy
-// then goes on the graphic, and the original is deleted for good. See tools/converter.
+// hour's access to UT's Box, Dec 1, 2026), converts it, sends the copy to the same folder, and reports back;
+// the copy then goes on the graphic, and the original is deleted. See tools/converter.
 import type { Hono } from 'hono';
 import { randomToken } from './auth.ts';
-import { accessToken, deleteForever, DriveError, fileInfo, shareByLink } from './drive.ts';
-import { driveLink, episodeFolder, googleClient, openDrive } from './drive-layout.ts';
+import { deleteFile, episodeFolder, fileInfo, openStore, StorageError } from './storage.ts';
 import type { Env, User } from './env.ts';
 
 type App = Hono<{ Bindings: Env; Variables: { user: User } }>;
@@ -77,7 +76,7 @@ export function registerConversionRoutes(app: App): void {
     await next();
   });
 
-  /** The job: the original file, the episode's folder, and an hour's access to the Drive. */
+  /** The job: the original file, the episode's folder in Box, and an hour's access to Box (Dec 1, 2026). */
   app.get('/converter/jobs/:job', async (c) => {
     const job = await c.env.DB.prepare(
       `SELECT j.*, g.file_name FROM graphic_conversions j JOIN episode_graphics g ON g.episode_id = j.episode_id AND g.element_id = j.element_id AND g.drive_file_id = j.drive_file_id WHERE j.job_id = ?`,
@@ -86,12 +85,12 @@ export function registerConversionRoutes(app: App): void {
       .first<{ episode_id: string; element_id: string; drive_file_id: string; file_name: string }>();
     if (!job) return c.json({ error: 'That conversion isn’t needed any more (the graphic changed, or it was taken off).' }, 404);
     try {
-      const open = await openDrive(c.env);
-      if (!open) return c.json({ error: 'No Google Drive is connected.' }, 409);
-      const folderId = await episodeFolder(c.env, open.token, open.drive, job.episode_id);
-      return c.json({ fileName: job.file_name, driveFileId: job.drive_file_id, folderId, accessToken: open.token });
+      const store = await openStore(c.env);
+      if (!store) return c.json({ error: 'UT’s Box isn’t set up on the website.' }, 409);
+      const folderId = await episodeFolder(c.env, store, job.episode_id);
+      return c.json({ storage: 'box', fileName: job.file_name, fileId: job.drive_file_id, folderId, accessToken: store.token });
     } catch (e) {
-      return c.json({ error: e instanceof DriveError ? e.message : 'Google Drive didn’t answer.' }, 502);
+      return c.json({ error: e instanceof StorageError ? e.message : 'UT’s Box didn’t answer.' }, 502);
     }
   });
 
@@ -101,45 +100,42 @@ export function registerConversionRoutes(app: App): void {
    */
   app.post('/converter/jobs/:job/done', async (c) => {
     const jobId = c.req.param('job');
-    const body = await c.req.json<{ driveFileId?: string; fixes?: string[]; unchanged?: boolean; error?: string }>().catch(() => ({}) as Record<string, never>);
+    const body = await c.req.json<{ fileId?: string; fixes?: string[]; unchanged?: boolean; error?: string }>().catch(() => ({}) as Record<string, never>);
     const job = await c.env.DB.prepare('SELECT * FROM graphic_conversions WHERE job_id = ?').bind(jobId).first<{ episode_id: string; element_id: string; drive_file_id: string }>();
     if (!job) {
       // The graphic changed while it was converting: the copy isn't wanted.
-      if (body.driveFileId) {
-        const drive = await driveLink(c.env);
-        if (drive) await deleteForever((await accessToken(drive.refresh_token, googleClient(c.env))).token, body.driveFileId).catch(() => undefined);
+      if (body.fileId) {
+        const store = await openStore(c.env).catch(() => null);
+        if (store) await deleteFile(store, body.fileId).catch(() => undefined);
       }
       return c.json({ ok: true, wanted: false });
     }
-    if (body.error || !body.driveFileId) {
+    if (body.error || !body.fileId) {
       await finish(c.env, jobId, body.unchanged ? undefined : (body.error ?? 'The converter didn’t send a copy.'));
       return c.json({ ok: true });
     }
     try {
-      const open = await openDrive(c.env);
-      if (!open) return c.json({ error: 'No Google Drive is connected.' }, 409);
-      const folder = await episodeFolder(c.env, open.token, open.drive, job.episode_id);
-      const file = await fileInfo(open.token, body.driveFileId);
-      if (!file || file.trashed || !file.parents.includes(folder)) return c.json({ error: 'The copy isn’t in the episode’s folder.' }, 400);
+      const store = await openStore(c.env);
+      if (!store) return c.json({ error: 'UT’s Box isn’t set up on the website.' }, 409);
+      const folder = await episodeFolder(c.env, store, job.episode_id);
+      const file = await fileInfo(store, body.fileId);
+      if (!file || file.trashed || file.parent !== folder) return c.json({ error: 'The copy isn’t in the episode’s folder.' }, 400);
       const fixes = JSON.stringify((Array.isArray(body.fixes) ? body.fixes : []).map((f) => String(f).slice(0, 200)).slice(0, 10));
       const swapped = await c.env.DB.prepare(
         'UPDATE episode_graphics SET drive_file_id = ?, file_name = ?, size = ?, md5 = ?, fixes = ?, convert_error = NULL, shared = 0 WHERE episode_id = ? AND element_id = ? AND drive_file_id = ?',
       )
-        .bind(file.id, file.name, file.size, file.md5, fixes, job.episode_id, job.element_id, job.drive_file_id)
+        .bind(file.id, file.name, file.size, file.hash, fixes, job.episode_id, job.element_id, job.drive_file_id)
         .run();
       await c.env.DB.prepare('DELETE FROM graphic_conversions WHERE job_id = ?').bind(jobId).run();
       if (!swapped.meta.changes) {
-        await deleteForever(open.token, file.id).catch(() => undefined);
+        await deleteFile(store, file.id).catch(() => undefined);
         return c.json({ ok: true, wanted: false });
       }
-      // The original goes for good (RG: the converted graphic replaces it); the copy is shared for Drive's player.
-      await deleteForever(open.token, job.drive_file_id).catch(() => undefined);
-      if (await shareByLink(open.token, file.id).then(() => true, () => false)) {
-        await c.env.DB.prepare('UPDATE episode_graphics SET shared = 1 WHERE episode_id = ? AND element_id = ?').bind(job.episode_id, job.element_id).run();
-      }
+      // The original goes (RG: the converted graphic replaces it).
+      await deleteFile(store, job.drive_file_id).catch(() => undefined);
       return c.json({ ok: true, wanted: true });
     } catch (e) {
-      return c.json({ error: e instanceof DriveError ? e.message : 'Google Drive didn’t answer.' }, 502);
+      return c.json({ error: e instanceof StorageError ? e.message : 'UT’s Box didn’t answer.' }, 502);
     }
   });
 }

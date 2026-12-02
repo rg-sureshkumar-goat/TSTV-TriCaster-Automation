@@ -9,3 +9,4 @@ export * from './broadcast.ts';
 export * from './template.ts';
 export * from './graphics.ts';
 export * from './quicktime.ts';
+export * from './box-upload.ts';
