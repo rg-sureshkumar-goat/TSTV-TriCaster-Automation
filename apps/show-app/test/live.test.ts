@@ -180,6 +180,8 @@ describe('live mode’s driver', () => {
     expect(Date.now() - started).toBeGreaterThanOrEqual(190);
     expect(playout.calls).toEqual(['transition /usb/Tease Wipe.mov', 'select 1', 'play']);
     await waitFor(() => switcher.snapshot.transition === null);
+    // DSK 4 off is sent as the wipe ends; on a slow machine it reaches the TC1 a moment later.
+    await waitFor(() => commands().length - before >= 2);
     expect(commands().slice(before)).toEqual(['main_dsk4_value 1', 'main_dsk4_value 0']);
     // With no transition file, the switch just happens.
     playout.calls = [];
