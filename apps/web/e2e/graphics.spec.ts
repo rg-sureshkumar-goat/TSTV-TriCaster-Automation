@@ -175,7 +175,8 @@ test('the Usage page moves the files still in the old Google Drive to Box (Dec 2
   });
   await page.getByRole('link', { name: 'Usage' }).click();
   await expect(page.getByRole('heading', { name: 'UT’s Box' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'The old Google Drive' })).toBeVisible();
+  // The old Google Drive's own section is gone (RG, Dec 2, 2026: disconnected once everything was in Box).
+  await expect(page.getByRole('heading', { name: 'The old Google Drive' })).toHaveCount(0);
   await expect(page.getByText('68 files are still in the old Google Drive')).toBeVisible();
   await page.getByRole('button', { name: 'Move them to Box' }).click();
   await expect(page.getByRole('button', { name: 'Moving…' })).toBeDisabled();

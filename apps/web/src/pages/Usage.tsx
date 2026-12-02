@@ -94,74 +94,7 @@ export function UsagePage() {
         </>
       )}
       <BoxCheck />
-      <DriveBox />
     </div>
-  );
-}
-
-interface DriveStatus {
-  connected: boolean;
-  email: string | null;
-  connectedAt: number | null;
-  files: number;
-  bytes: number;
-  googleSetUp: boolean;
-}
-
-/** What came back from connecting the Drive (Google sends the admin back here). */
-const DRIVE_RESULTS: Record<string, { text: string; ok?: boolean }> = {
-  connected: { text: 'Google Drive connected. Its files can now be moved to UT’s Box.', ok: true },
-  cancelled: { text: 'Connecting Google Drive was cancelled.' },
-  expired: { text: 'That took too long. Click Connect Google Drive again.' },
-  google: { text: 'Google didn’t finish connecting the Drive. Try again; if it keeps happening, check the Drive setup in docs/PHASE-6.md.' },
-  'no-drive-permission': { text: 'Google’s page had the Drive permission unticked. Click Connect Google Drive again and leave it ticked.' },
-  'admins-only': { text: 'Only an admin can connect the Drive.' },
-  'not-set-up': { text: 'Google sign-in isn’t set up on the website yet.' },
-};
-
-/**
- * The Google Drive the show graphics were kept in (Nov 2 to Dec 1, 2026). It stays connected until its files
- * are moved to UT's Box (see BoxCheck); the moved files stay in it as a backup.
- */
-function DriveBox() {
-  const { data, error, reload } = useLoad<DriveStatus>('/drive');
-  const result = DRIVE_RESULTS[new URLSearchParams(window.location.search).get('drive') ?? ''];
-  const disconnect = async () => {
-    if (!confirm('Disconnect the old Google Drive? Files not moved to UT’s Box yet can’t be moved or downloaded until it’s connected again. The files stay in the Drive.')) return;
-    await api('/drive', { method: 'DELETE' });
-    reload();
-  };
-  return (
-    <section className="drive-box">
-      <h2>The old Google Drive</h2>
-      <p className="muted">
-        Where the show graphics were kept until UT’s Box was set up. Keep it connected until everything is moved to Box; the moved files stay in
-        the Drive as a backup.
-      </p>
-      {result && <p className={result.ok ? 'notice ok' : 'notice'}>{result.text}</p>}
-      {error && <p className="error">{error}</p>}
-      {data && (
-        <>
-          {data.connected ? (
-            <p>
-              Connected to <strong>{data.email}</strong>
-              {data.connectedAt ? <span className="muted"> since {new Date(data.connectedAt).toLocaleDateString()}</span> : null}.{' '}
-              {data.files} {data.files === 1 ? 'file' : 'files'} in the shows’ profiles there ({formatAmount(data.bytes, 'bytes')}).
-            </p>
-          ) : (
-            <p className="muted">No Google Drive is connected yet.</p>
-          )}
-          <div className="row">
-            {data.googleSetUp && (
-              <a className={`button${data.connected ? '' : ' primary'}`} href="/api/drive/connect">
-                {data.connected ? 'Connect a different Google Drive' : 'Connect Google Drive'}
-              </a>
-            )}
-            {data.connected && <button onClick={disconnect}>Disconnect</button>}
-          </div>
-        </>
-      )}
-    </section>
   );
 }
 
