@@ -11,7 +11,7 @@ import { sendInviteEmail } from './invite-email.ts';
 import { boxSetUp, checkBox } from './box.ts';
 import { registerConversionRoutes } from './conversions.ts';
 import { movesLeft, registerMoveRoutes, startMove } from './move.ts';
-import { deleteAiredGraphics, deleteEpisodeGraphics, graphicsForRiGster, registerGraphicsRoutes } from './graphics.ts';
+import { deleteEpisodeGraphics, graphicsForRiGster, registerGraphicsRoutes } from './graphics.ts';
 import { registerProfileRoutes } from './profiles.ts';
 import { fetchUsage } from './usage.ts';
 
@@ -489,10 +489,6 @@ app.onError((err, c) => {
 });
 
 export default {
-  /** Every morning (wrangler.jsonc): episodes' graphics folders are deleted two weeks after they air. */
-  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(deleteAiredGraphics(env, new Date().toISOString().slice(0, 10)).then((ids) => void (ids.length && console.log(`Deleted the graphics of ${ids.length} aired episode(s).`))));
-  },
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/parties/')) {

@@ -1,13 +1,14 @@
 // The graphics attached to a rundown (RG, Nov 17, 2026). Each item in a section's Graphics column has a
 // Choose Graphic button: the browser sends the file straight to UT's Box (Google Drive until Dec 1, 2026),
 // into the episode's folder (see storage.ts), and the website remembers which file goes with which item.
-// RiGster, with the episode's RiGster key, gets the list and downloads each file onto its cue. The episode's
-// folder is deleted two weeks after its air date (deleteAiredGraphics, run every morning).
+// RiGster, with the episode's RiGster key, gets the list and downloads each file onto its cue. The files are
+// kept (RG, Dec 2, 2026: UT's Box has no limit); from Nov 17 to Dec 1, 2026, in Google Drive's free 15 GB,
+// each episode's folder was deleted two weeks after it aired, and those episodes still say so.
 //
 // Files still in Google Drive (attached before the move to Box, until they're moved) still preview and
 // delete from there.
 import type { Hono } from 'hono';
-import { graphicsDeleteDate, isAttachable, isFormatChecked, type AttachedGraphic } from '@tstv/shared';
+import { isAttachable, isFormatChecked, type AttachedGraphic } from '@tstv/shared';
 import { CONVERSION_TIMEOUT_MS, convertGraphic } from './conversions.ts';
 import { deleteForever } from './drive.ts';
 import { openDrive } from './drive-layout.ts';
@@ -76,7 +77,6 @@ export function registerGraphicsRoutes(app: App, visibleEpisode: VisibleEpisode)
       .first<{ folder_id: string }>();
     return c.json({
       storageReady: Boolean(c.env.BOX_CLIENT_ID && c.env.BOX_CLIENT_SECRET),
-      deleteOn: graphicsDeleteDate(episode.air_date as string | null),
       deletedAt: (episode.graphics_deleted_at as number | null) ?? null,
       // The folder is in RG's UT Box, so only admins get its link.
       folderUrl: c.get('user').isAdmin && folder ? `https://utexas.app.box.com/folder/${folder.folder_id}` : null,
@@ -92,7 +92,7 @@ export function registerGraphicsRoutes(app: App, visibleEpisode: VisibleEpisode)
     const episode = await visibleEpisode(c.env, c.get('user'), c.req.param('id'));
     if (!episode) return c.json({ error: 'Episode not found.' }, 404);
     if (episode.status === 'archived') return c.json({ error: 'This episode is archived, so its graphics can’t change.' }, 403);
-    if (episode.graphics_deleted_at) return c.json({ error: 'This episode’s graphics were deleted two weeks after it aired.' }, 403);
+    if (episode.graphics_deleted_at) return c.json({ error: 'This episode’s graphics were deleted (two weeks after it aired, under the old Google Drive rule).' }, 403);
     const elementId = c.req.param('elementId');
     const body = await c.req.json<{ fileName?: string; size?: number; type?: string; elementType?: string }>().catch(() => ({}) as Record<string, never>);
     if (!isAttachable(String(body.elementType ?? ''))) return c.json({ error: 'Music and permanent graphics don’t take a file here.' }, 400);
@@ -252,30 +252,4 @@ export async function deleteEpisodeGraphics(env: Env, episodeId: string): Promis
   await env.DB.prepare('DELETE FROM episode_graphics WHERE episode_id = ?').bind(episodeId).run();
   await env.DB.prepare('DELETE FROM graphic_conversions WHERE episode_id = ?').bind(episodeId).run();
   await env.DB.prepare('DELETE FROM episode_drive_folders WHERE episode_id = ?').bind(episodeId).run();
-}
-
-/**
- * Every morning: the graphics folders of episodes whose air date was two weeks ago or more are deleted for
- * good (RG, Nov 17, 2026), and each episode notes when. today is a YYYY-MM-DD date.
- */
-export async function deleteAiredGraphics(env: Env, today: string): Promise<string[]> {
-  const { results } = await env.DB.prepare(
-    `SELECT e.id, e.air_date FROM episodes e
-     WHERE e.air_date IS NOT NULL AND e.graphics_deleted_at IS NULL
-       AND (EXISTS (SELECT 1 FROM episode_drive_folders f WHERE f.episode_id = e.id) OR EXISTS (SELECT 1 FROM episode_graphics g WHERE g.episode_id = e.id))`,
-  ).all<{ id: string; air_date: string }>();
-  const deleted: string[] = [];
-  for (const e of results) {
-    const on = graphicsDeleteDate(e.air_date);
-    if (!on || on > today) continue;
-    try {
-      await deleteEpisodeGraphics(env, e.id);
-      await env.DB.prepare('UPDATE episodes SET graphics_deleted_at = ? WHERE id = ?').bind(Date.now(), e.id).run();
-      deleted.push(e.id);
-    } catch (err) {
-      // Box (or the Drive) didn't answer: it's tried again tomorrow.
-      console.error(`Couldn't delete the graphics of episode ${e.id}:`, err);
-    }
-  }
-  return deleted;
 }

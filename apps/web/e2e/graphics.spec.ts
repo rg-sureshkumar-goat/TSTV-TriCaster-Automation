@@ -33,7 +33,7 @@ test('a graphic’s file can be previewed, replaced and deleted from the rundown
   // The pretend Google Drive: connected, and holding what's attached.
   let nextName = 'A1_L3_Score.webm';
   let attached: { elementId: string; driveFileId: string; fileName: string; size: number; md5: null; uploadedBy: string; uploadedAt: number }[] = [];
-  const state = () => ({ storageReady: true, deleteOn: '2026-12-04', deletedAt: null, folderUrl: null, graphics: attached });
+  const state = () => ({ storageReady: true, deletedAt: null, folderUrl: null, graphics: attached });
   await page.route(`**/api/episodes/${ids.episode}/graphics`, (route) => route.fulfill({ json: state() }));
   // A pretend Box: the website hands out an upload key for the episode's folder, and the file goes straight there.
   await page.route(`**/api/episodes/${ids.episode}/graphics/*/uploads`, (route) => route.fulfill({ json: { upload: { token: 'up-key', folderId: 'f1', uploadUrl: 'https://upload.example/api/2.0' } } }));
@@ -70,7 +70,8 @@ test('a graphic’s file can be previewed, replaced and deleted from the rundown
   });
 
   await page.goto(`/episodes/${ids.episode}`);
-  await expect(page.getByText('deleted on')).toBeVisible();
+  // Kept for good (RG, Dec 2, 2026): no deletion date.
+  await expect(page.getByText('deleted on')).toHaveCount(0);
   await page.getByRole('button', { name: 'Add a graphic to A1' }).click();
   await page.getByRole('menuitem').filter({ hasText: /^L3/ }).click();
 
@@ -131,7 +132,7 @@ test('an L3, OTSL or OTSR in the wrong format shows Converting…, then the conv
   });
   let attached: Record<string, unknown>[] = [];
   let sent: { elementType?: string; formatProblems?: string[] } = {};
-  await page.route(`**/api/episodes/${ids.episode}/graphics`, (route) => route.fulfill({ json: { storageReady: true, deleteOn: '2026-12-04', deletedAt: null, folderUrl: null, graphics: attached } }));
+  await page.route(`**/api/episodes/${ids.episode}/graphics`, (route) => route.fulfill({ json: { storageReady: true, deletedAt: null, folderUrl: null, graphics: attached } }));
   // A pretend Box: the website hands out an upload key for the episode's folder, and the file goes straight there.
   await page.route(`**/api/episodes/${ids.episode}/graphics/*/uploads`, (route) => route.fulfill({ json: { upload: { token: 'up-key', folderId: 'f1', uploadUrl: 'https://upload.example/api/2.0' } } }));
   await page.route('https://upload.example/api/2.0/files/content*', (route) =>

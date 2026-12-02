@@ -3,12 +3,11 @@
 // folder, with a progress bar, and then shows beside the graphic. RiGster downloads each one onto its cue.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../lib/api.ts';
-import { graphicFormatProblems, graphicsDeleteDate, isAttachable, isFormatChecked, readVideoFormat, uploadToBox, type AttachedGraphic, type BoxUploadTarget, type Element } from '@tstv/shared';
+import { graphicFormatProblems, isAttachable, isFormatChecked, readVideoFormat, uploadToBox, type AttachedGraphic, type BoxUploadTarget, type Element } from '@tstv/shared';
 
 export interface EpisodeGraphics {
   /** Whether UT's Box is set up on the website, to keep the graphics in. */
   storageReady: boolean;
-  deleteOn: string | null;
   deletedAt: number | null;
   folderUrl: string | null;
   graphics: AttachedGraphic[];
@@ -167,24 +166,26 @@ export function GraphicFile({ element }: { element: Element }) {
   );
 }
 
-/** For the episode's details: when its graphics folder in Box is deleted (two weeks after air). */
-export function GraphicsDeleteNote({ airDate, formatDate }: { airDate: string; formatDate: (d: string) => string }) {
+/**
+ * For the episode's details: how many graphics it has in Box, and its folder for admins. They're kept for
+ * good (RG, Dec 2, 2026); an episode whose folder went under the old two-week rule still says when.
+ */
+export function GraphicsNote() {
   const graphics = useContext(GraphicsContext);
   if (!graphics?.data?.storageReady) return null;
   const { deletedAt, folderUrl, graphics: files } = graphics.data;
-  const on = graphicsDeleteDate(airDate);
+  if (deletedAt) {
+    return (
+      <p className="muted small graphics-note">
+        Its graphics were deleted on {new Date(deletedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}, two weeks after it aired (the old Google Drive rule).
+      </p>
+    );
+  }
+  if (!files.length) return null;
   return (
     <p className="muted small graphics-note">
-      {deletedAt ? (
-        <>Its graphics were deleted from Box on {new Date(deletedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}, two weeks after it aired.</>
-      ) : on ? (
-        <>
-          Graphics in Box{files.length ? ` (${files.length})` : ''}: deleted on <strong>{formatDate(on)}</strong>, two weeks after the air date.
-        </>
-      ) : (
-        <>Graphics in Box are deleted two weeks after the air date: set an air date to schedule it.</>
-      )}
-      {folderUrl && !deletedAt && (
+      {files.length} {files.length === 1 ? 'graphic' : 'graphics'} in UT’s Box.
+      {folderUrl && (
         <>
           {' '}
           <a href={folderUrl} target="_blank" rel="noreferrer">
