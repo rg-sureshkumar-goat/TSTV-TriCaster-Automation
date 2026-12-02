@@ -81,7 +81,9 @@ describe('sending a file to Box', () => {
     const bytes = randomBytes(BOX_SESSION_MIN + 3_000_000);
     const seen: number[] = [];
     const id = await uploadToBox(target, source(bytes), (done) => seen.push(done), box.fetchFn);
-    expect(box.stored.get(id)).toEqual(bytes);
+    // Compared directly: a 23 MB difference is too big to print.
+    const got = box.stored.get(id)!;
+    expect([got.length, got.equals(bytes)]).toEqual([bytes.length, true]);
     expect(box.asked.filter((a) => a.startsWith('PUT'))).toHaveLength(3);
     expect(seen.at(-1)).toBe(bytes.length);
   });

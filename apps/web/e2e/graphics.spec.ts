@@ -33,24 +33,29 @@ test('a graphic’s file can be previewed, replaced and deleted from the rundown
   // The pretend Google Drive: connected, and holding what's attached.
   let nextName = 'A1_L3_Score.webm';
   let attached: { elementId: string; driveFileId: string; fileName: string; size: number; md5: null; uploadedBy: string; uploadedAt: number }[] = [];
-  const state = () => ({ driveConnected: true, deleteOn: '2026-12-04', deletedAt: null, folderUrl: null, graphics: attached });
+  const state = () => ({ storageReady: true, deleteOn: '2026-12-04', deletedAt: null, folderUrl: null, graphics: attached });
   await page.route(`**/api/episodes/${ids.episode}/graphics`, (route) => route.fulfill({ json: state() }));
-  await page.route(`**/api/episodes/${ids.episode}/graphics/*/uploads`, (route) => route.fulfill({ json: { uploadUrl: 'https://upload.example/session' } }));
-  await page.route('https://upload.example/session', (route) => route.fulfill({ json: { id: 'drive-1' }, headers: { 'Access-Control-Allow-Origin': '*' } }));
+  // A pretend Box: the website hands out an upload key for the episode's folder, and the file goes straight there.
+  await page.route(`**/api/episodes/${ids.episode}/graphics/*/uploads`, (route) => route.fulfill({ json: { upload: { token: 'up-key', folderId: 'f1', uploadUrl: 'https://upload.example/api/2.0' } } }));
+  await page.route('https://upload.example/api/2.0/files/content*', (route) =>
+    route.request().method() === 'OPTIONS'
+      ? route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization', 'Access-Control-Allow-Methods': 'POST' } })
+      : route.fulfill({ status: 201, json: { entries: [{ id: '1001' }] }, headers: { 'Access-Control-Allow-Origin': '*' } }),
+  );
   await page.route(new RegExp(`/api/episodes/${ids.episode}/graphics/([^/]+)$`), async (route) => {
     const elementId = new URL(route.request().url()).pathname.split('/').pop()!;
     if (route.request().method() === 'DELETE') attached = [];
-    else attached = [{ elementId, driveFileId: 'drive-1', fileName: nextName, size: CLIP.length, md5: null, uploadedBy: 'RG', uploadedAt: Date.now() }];
+    else attached = [{ elementId, driveFileId: '1001', fileName: nextName, size: CLIP.length, md5: null, uploadedBy: 'RG', uploadedAt: Date.now() }];
     await route.fulfill({ json: { graphics: attached } });
   });
   // Like the website's own route, it answers a Range request with just that part, so the video can seek.
-  // Google Drive's own player, for a file the browser can't play (Chrome and Apple ProRes).
+  // Box's own player, for a file the browser can't play (Chrome and Apple ProRes).
   let shared = 0;
-  await page.route('**/graphics/*/drive-player', (route) => {
+  await page.route('**/graphics/*/player', (route) => {
     shared++;
-    return route.fulfill({ json: { playerUrl: 'https://drive.google.com/file/d/drive-1/preview' } });
+    return route.fulfill({ json: { playerUrl: 'https://app.box.com/preview/expiring_embed/abc', player: 'box' } });
   });
-  await page.route('https://drive.google.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<body style="background:#000;color:#fff">Drive’s player</body>' }));
+  await page.route('https://app.box.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<body style="background:#000;color:#fff">Box’s player</body>' }));
   await page.route('**/graphics/*/media', (route) => {
     const m = /bytes=(\d+)-(\d*)/.exec(route.request().headers()['range'] ?? '');
     if (!m) return route.fulfill({ body: CLIP, contentType: 'video/webm', headers: { 'Accept-Ranges': 'bytes' } });
@@ -102,7 +107,7 @@ test('a graphic’s file can be previewed, replaced and deleted from the rundown
   await page.getByRole('button', { name: 'Delete A1_L3_Score.webm from L3' }).click();
   await expect(page.getByRole('button', { name: 'Choose graphic for L3' })).toBeVisible();
 
-  // An Apple ProRes .mov, which Chrome can't play: the preview shows Google Drive's player, as Drive does.
+  // An Apple ProRes .mov, which Chrome can't play: the preview shows Box's own player.
   test.skip(await page.evaluate(() => document.createElement('video').canPlayType('video/quicktime') !== ''), 'This browser plays QuickTime itself.');
   nextName = 'A1_L3_Score.mov';
   const again = page.waitForEvent('filechooser');
@@ -110,8 +115,8 @@ test('a graphic’s file can be previewed, replaced and deleted from the rundown
   await (await again).setFiles({ name: 'A1_L3_Score.mov', mimeType: 'video/quicktime', buffer: CLIP });
   await page.getByRole('button', { name: 'Preview A1_L3_Score.mov' }).click();
   const drive = page.getByRole('dialog', { name: 'Preview of A1_L3_Score.mov' });
-  await expect(drive.locator('iframe[title="Google Drive’s player for A1_L3_Score.mov"]')).toHaveAttribute('src', 'https://drive.google.com/file/d/drive-1/preview');
-  await expect(drive.getByText('no see-through parts')).toBeVisible();
+  await expect(drive.locator('iframe[title="Box’s player for A1_L3_Score.mov"]')).toHaveAttribute('src', 'https://app.box.com/preview/expiring_embed/abc');
+  await expect(drive.getByText('see-through parts may show black')).toBeVisible();
   await expect(drive.getByRole('button', { name: 'Play' })).toHaveCount(0);
   expect(shared).toBeGreaterThan(0);
 });
@@ -126,14 +131,19 @@ test('an L3, OTSL or OTSR in the wrong format shows Converting…, then the conv
   });
   let attached: Record<string, unknown>[] = [];
   let sent: { elementType?: string; formatProblems?: string[] } = {};
-  await page.route(`**/api/episodes/${ids.episode}/graphics`, (route) => route.fulfill({ json: { driveConnected: true, deleteOn: '2026-12-04', deletedAt: null, folderUrl: null, graphics: attached } }));
-  await page.route(`**/api/episodes/${ids.episode}/graphics/*/uploads`, (route) => route.fulfill({ json: { uploadUrl: 'https://upload.example/session' } }));
-  await page.route('https://upload.example/session', (route) => route.fulfill({ json: { id: 'drive-1' }, headers: { 'Access-Control-Allow-Origin': '*' } }));
+  await page.route(`**/api/episodes/${ids.episode}/graphics`, (route) => route.fulfill({ json: { storageReady: true, deleteOn: '2026-12-04', deletedAt: null, folderUrl: null, graphics: attached } }));
+  // A pretend Box: the website hands out an upload key for the episode's folder, and the file goes straight there.
+  await page.route(`**/api/episodes/${ids.episode}/graphics/*/uploads`, (route) => route.fulfill({ json: { upload: { token: 'up-key', folderId: 'f1', uploadUrl: 'https://upload.example/api/2.0' } } }));
+  await page.route('https://upload.example/api/2.0/files/content*', (route) =>
+    route.request().method() === 'OPTIONS'
+      ? route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization', 'Access-Control-Allow-Methods': 'POST' } })
+      : route.fulfill({ status: 201, json: { entries: [{ id: '1001' }] }, headers: { 'Access-Control-Allow-Origin': '*' } }),
+  );
   await page.route(new RegExp(`/api/episodes/${ids.episode}/graphics/([^/]+)$`), async (route) => {
     const elementId = new URL(route.request().url()).pathname.split('/').pop()!;
     sent = route.request().postDataJSON();
     // The website starts converting it, as its format is wrong.
-    attached = [{ elementId, driveFileId: 'drive-1', fileName: 'A1_OTSL_Map.mp4', size: CLIP.length, md5: null, uploadedBy: 'RG', uploadedAt: Date.now(), converting: true }];
+    attached = [{ elementId, driveFileId: '1001', fileName: 'A1_OTSL_Map.mp4', size: CLIP.length, md5: null, uploadedBy: 'RG', uploadedAt: Date.now(), converting: true }];
     await route.fulfill({ json: { graphics: attached } });
   });
 
