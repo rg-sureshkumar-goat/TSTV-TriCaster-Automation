@@ -1,24 +1,31 @@
-// Show profiles (Nov 2, 2026): each show's permanent graphics, green screen and tease music, kept in the
-// Google Drive the website is connected to, so every laptop with RiGster has them (RG: profiles are picked
-// by hand, and shared online). This talks to the website (with the RiGster key) and to Google: it lists
-// the profiles, sends a file into a show's folder, and downloads a profile's files onto the laptop, where
-// RiGster keeps a copy so shows run even if the internet drops.
-import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, rename, rm, stat } from 'node:fs/promises';
-import http from 'node:http';
-import https from 'node:https';
+// Show profiles (Nov 2, 2026): each show's permanent graphics, green screen and tease music, kept online
+// so every laptop with RiGster has them (RG: profiles are picked by hand, and shared online). Since Dec 1,
+// 2026 they're in UT's Box (Google Drive before; files not moved yet still download from there). This talks
+// to the website (with the RiGster key) and to Box: it lists the profiles, sends a file into a show's
+// folder, and downloads a profile's files onto the laptop, where RiGster keeps a copy so shows run even if
+// the internet drops.
+import { createWriteStream } from 'node:fs';
+import { mkdir, open, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import type { AttachedGraphic, ShowSettings } from '@tstv/shared';
+import { uploadToBox, type AttachedGraphic, type BoxUploadTarget, type ShowSettings } from '@tstv/shared';
 
-/** A file in a show's profile, as the website lists it. current: in the Drive that's connected now. */
+/** Where a file is kept: UT's Box, or the Google Drive from before (Dec 1, 2026). */
+export type Storage = 'box' | 'drive';
+
+/**
+ * A file in a show's profile, as the website lists it. current: in UT's Box (one still in the Google Drive
+ * is sent to Box by a laptop that has it). The id is still called driveFileId, as on the website.
+ */
 export interface ProfileFile {
   driveFileId: string;
   fileName: string;
   size: number;
   md5: string | null;
   current: boolean;
+  /** Missing from a website before the move to Box: then it's in the Google Drive. */
+  storage?: Storage;
 }
 
 export interface Profile {
@@ -32,6 +39,8 @@ export interface Profile {
 }
 
 export interface ProfileList {
+  /** Where profile files go now: UT's Box, once it's set up on the website (Dec 1, 2026). */
+  storage?: { kind: 'box'; ready: boolean };
   drive: { connected: boolean; email: string | null };
   profiles: Profile[];
 }
@@ -41,15 +50,20 @@ export class ProfileError extends Error {}
 type Progress = (done: number, total: number) => void;
 
 export class ProfileSync {
-  private token: { token: string; expiresAt: number } | null = null;
+  private tokens: Partial<Record<Storage, { token: string; expiresAt: number }>> = {};
+  private driveApi: string;
+  private boxApi: string;
 
   constructor(
     private site: () => { siteUrl: string; key: string },
     /** Where downloaded files are kept on this laptop, a folder per show. */
     private folder: string,
-    /** Google Drive's address (tests use a pretend one). */
-    private driveApi = 'https://www.googleapis.com/drive/v3',
-  ) {}
+    /** Box's and Google Drive's addresses (tests use pretend ones). */
+    apis: { drive?: string; box?: string } = {},
+  ) {
+    this.driveApi = apis.drive ?? 'https://www.googleapis.com/drive/v3';
+    this.boxApi = apis.box ?? 'https://api.box.com/2.0';
+  }
 
   private async website<T>(route: string, init: RequestInit = {}, needsKey = true): Promise<T> {
     const { siteUrl, key } = this.site();
@@ -82,11 +96,13 @@ export class ProfileSync {
     return this.website('/app/graphics');
   }
 
-  /** An hour's access to RiGster's files in the Drive, from the website. */
-  private async access(): Promise<string> {
-    if (this.token && this.token.expiresAt > Date.now() + 5 * 60_000) return this.token.token;
-    this.token = await this.website<{ token: string; expiresAt: number }>('/app/drive-token');
-    return this.token.token;
+  /** An hour's access to the files in Box (or the old Google Drive), from the website. */
+  private async access(storage: Storage): Promise<string> {
+    const held = this.tokens[storage];
+    if (held && held.expiresAt > Date.now() + 5 * 60_000) return held.token;
+    const fresh = await this.website<{ token: string; expiresAt: number }>(storage === 'box' ? '/app/storage-token' : '/app/drive-token');
+    this.tokens[storage] = fresh;
+    return fresh.token;
   }
 
   /** Where a profile file (or, under "episodes/<id>", an episode's graphic) is kept on this laptop. */
@@ -95,15 +111,19 @@ export class ProfileSync {
   }
 
   /** Downloads a profile file onto this laptop, unless it's already here. Returns where it is. */
-  async download(showId: string, file: Pick<ProfileFile, 'driveFileId' | 'fileName' | 'size'>, progress: Progress = () => undefined): Promise<string> {
+  async download(showId: string, file: Pick<ProfileFile, 'driveFileId' | 'fileName' | 'size' | 'storage'>, progress: Progress = () => undefined): Promise<string> {
     const target = this.localPath(showId, file);
     const there = await stat(target).catch(() => null);
     if (there && there.size === file.size) return target;
     await mkdir(path.dirname(target), { recursive: true });
-    const response = await fetch(`${this.driveApi}/files/${encodeURIComponent(file.driveFileId)}?alt=media`, {
-      headers: { Authorization: `Bearer ${await this.access()}` },
+    const storage: Storage = file.storage ?? 'drive';
+    const where = storage === 'box' ? 'UT’s Box' : 'Google Drive';
+    const id = encodeURIComponent(file.driveFileId);
+    // Box answers with a short-lived download address, which fetch follows.
+    const response = await fetch(storage === 'box' ? `${this.boxApi}/files/${id}/content` : `${this.driveApi}/files/${id}?alt=media`, {
+      headers: { Authorization: `Bearer ${await this.access(storage)}` },
     }).catch(() => null);
-    if (!response?.ok || !response.body) throw new ProfileError(`Couldn’t download ${file.fileName} from Google Drive${response ? ` (${response.status})` : ''}.`);
+    if (!response?.ok || !response.body) throw new ProfileError(`Couldn’t download ${file.fileName} from ${where}${response ? ` (${response.status})` : ''}.`);
     // Written under another name first, so a half-downloaded file is never used.
     const partial = `${target}.part`;
     let done = 0;
@@ -120,7 +140,7 @@ export class ProfileSync {
       await rename(partial, target);
     } catch (e) {
       await rm(partial, { force: true });
-      throw e instanceof ProfileError ? e : new ProfileError(`Couldn’t download ${file.fileName} from Google Drive.`);
+      throw e instanceof ProfileError ? e : new ProfileError(`Couldn’t download ${file.fileName} from ${where}.`);
     }
     return target;
   }
@@ -132,44 +152,29 @@ export class ProfileSync {
   async upload(showId: string, slot: string, file: string, progress: Progress = () => undefined): Promise<ProfileFile> {
     const size = (await stat(file)).size;
     const fileName = path.basename(file);
-    const { uploadUrl } = await this.website<{ uploadUrl: string }>(`/app/profiles/${encodeURIComponent(showId)}/uploads`, {
+    const { upload } = await this.website<{ upload?: BoxUploadTarget }>(`/app/profiles/${encodeURIComponent(showId)}/uploads`, {
       method: 'POST',
       body: JSON.stringify({ slot, fileName, size, type: 'application/octet-stream' }),
     });
-    const token = await this.access();
-    const sent = await new Promise<{ id?: string }>((resolve, reject) => {
-      const url = new URL(uploadUrl);
-      const request = (url.protocol === 'http:' ? http : https).request(url, {
-        method: 'PUT',
-        headers: { 'Content-Length': String(size), 'Content-Type': 'application/octet-stream', Authorization: `Bearer ${token}` },
-      });
-      request.on('response', (response) => {
-        let text = '';
-        response.setEncoding('utf8');
-        response.on('data', (chunk: string) => (text += chunk));
-        response.on('end', () => {
-          if ((response.statusCode ?? 500) >= 300) return reject(new ProfileError(`Google Drive didn’t take ${fileName} (${response.statusCode}).`));
-          try {
-            resolve(JSON.parse(text) as { id?: string });
-          } catch {
-            reject(new ProfileError(`Google Drive didn’t say it got ${fileName}.`));
-          }
-        });
-      });
-      request.on('error', () => reject(new ProfileError(`Couldn’t send ${fileName} to Google Drive. Check the internet connection.`)));
-      let done = 0;
-      const stream = createReadStream(file);
-      stream.on('data', (chunk) => {
-        done += chunk.length;
-        progress(done, size);
-      });
-      stream.on('error', () => reject(new ProfileError(`Couldn’t read ${fileName} on this laptop.`)));
-      stream.pipe(request);
-    });
-    if (!sent.id) throw new ProfileError(`Google Drive didn’t say it got ${fileName}.`);
+    if (!upload) throw new ProfileError('The website isn’t ready for UT’s Box yet.');
+    const handle = await open(file).catch(() => null);
+    if (!handle) throw new ProfileError(`Couldn’t read ${fileName} on this laptop.`);
+    let id: string;
+    try {
+      const read = async (start: number, end: number) => {
+        const bytes = new Uint8Array(end - start);
+        await handle.read(bytes, 0, end - start, start);
+        return bytes;
+      };
+      id = await uploadToBox(upload, { name: fileName, size, read }, progress);
+    } catch (e) {
+      throw new ProfileError(`Couldn’t send ${fileName} to UT’s Box: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      await handle.close();
+    }
     const { file: saved } = await this.website<{ file: ProfileFile }>(`/app/profiles/${encodeURIComponent(showId)}/files`, {
       method: 'POST',
-      body: JSON.stringify({ slot, driveFileId: sent.id }),
+      body: JSON.stringify({ slot, driveFileId: id }),
     });
     return saved;
   }

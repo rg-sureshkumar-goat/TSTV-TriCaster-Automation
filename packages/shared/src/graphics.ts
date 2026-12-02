@@ -30,6 +30,8 @@ export interface AttachedGraphic {
   uploadedAt: number;
   /** An L3, OTSL or OTSR graphic being converted to the right format on GitHub's machines (Nov 17, 2026). */
   converting?: boolean;
+  /** Where it's kept: UT's Box, or the Google Drive from before (Dec 1, 2026). Missing from an older website: the Drive. */
+  storage?: 'box' | 'drive';
   /** What was wrong with it, once the converted copy replaced it. */
   fixes?: string[] | null;
   /** Why it couldn't be converted (the original stays on the graphic). */

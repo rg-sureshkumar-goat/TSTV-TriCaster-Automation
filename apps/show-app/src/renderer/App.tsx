@@ -134,7 +134,7 @@ function UpdateNote({ state }: { state: AppState }) {
 
 /**
  * The show profile, picked by hand (RG, Nov 2, 2026): its permanent graphics, green screen and tease music
- * load, from Google Drive on any laptop.
+ * load, from UT’s Box on any laptop.
  */
 function ProfileMenu({ state }: { state: AppState }) {
   const options = state.profiles.length ? state.profiles : state.profile ? [state.profile] : [];
@@ -167,23 +167,23 @@ function ProfileMenu({ state }: { state: AppState }) {
 /** The Show profile menu's choice for Manual Mode. */
 const MANUAL = '__manual';
 
-/** Whether the profile's files are in Google Drive, and what's going up or coming down. */
+/** Whether the profile's files are in UT's Box, and what's going up or coming down. */
 function ProfileStatus({ state }: { state: AppState }) {
-  const { working, error, drive, checked, waiting, waitingOn } = state.profileSync;
+  const { working, error, shared, checked, waiting, waitingOn } = state.profileSync;
   if (working) return <p className="profile-status small working">⟳ {working}</p>;
   if (error) return <p className="profile-status small error">{error}</p>;
   if (!checked) return null;
-  if (!drive) return <p className="profile-status small warn">Not shared yet: no Google Drive is connected (an admin connects one on the website’s Usage page).</p>;
+  if (!shared) return <p className="profile-status small warn">Not shared yet: UT’s Box isn’t set up on the website.</p>;
   if (waiting > 0) {
     return (
       <p className="profile-status small warn">
-        {waiting} {waiting === 1 ? 'file waits' : 'files wait'} for {waitingOn.join(' and ') || 'its drive'} to go to Google Drive: plug it in.
+        {waiting} {waiting === 1 ? 'file waits' : 'files wait'} for {waitingOn.join(' and ') || 'its drive'} to go to UT’s Box: plug it in.
       </p>
     );
   }
   return (
-    <p className="profile-status small muted" title={`In ${drive}’s Google Drive, in RiGster → ${state.profile?.name ?? ''}`}>
-      ✓ Shared with every laptop through Google Drive
+    <p className="profile-status small muted" title={`In UT’s Box, in TSTV Rundowns → ${state.profile?.name ?? ''} → Permanent`}>
+      ✓ Shared with every laptop through UT’s Box
     </p>
   );
 }

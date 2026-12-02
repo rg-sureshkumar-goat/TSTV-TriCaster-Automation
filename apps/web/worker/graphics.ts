@@ -28,7 +28,7 @@ const NO_STORAGE = 'UT’s Box isn’t set up on the website yet.';
 const STORAGE_DOWN = 'UT’s Box didn’t answer.';
 const problem = (e: unknown) => (e instanceof StorageError ? e.message : STORAGE_DOWN);
 
-function graphicJson(r: Record<string, unknown>): AttachedGraphic {
+function graphicJson(r: Record<string, unknown>, box: string | null): AttachedGraphic {
   // A conversion that never reported back counts as failed, so the graphic doesn't say Converting forever.
   const started = r.conversion_started as number | null;
   const stuck = started !== null && started !== undefined && Date.now() - started > CONVERSION_TIMEOUT_MS;
@@ -43,6 +43,7 @@ function graphicJson(r: Record<string, unknown>): AttachedGraphic {
     md5: (r.md5 as string | null) ?? null,
     uploadedBy: (r.uploaded_by_name as string | null) ?? null,
     uploadedAt: Number(r.uploaded_at),
+    storage: box !== null && r.email === box ? 'box' : 'drive',
   };
 }
 
@@ -54,7 +55,8 @@ async function attached(env: Env, episodeId: string): Promise<AttachedGraphic[]>
   )
     .bind(episodeId)
     .all<Record<string, unknown>>();
-  return results.map(graphicJson);
+  const box = storeIdentity(env);
+  return results.map((r) => graphicJson(r, box));
 }
 
 /**
