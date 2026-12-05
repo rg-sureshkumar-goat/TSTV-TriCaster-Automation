@@ -4,7 +4,7 @@ Texas Student Television's own rundown, script and prompter website, plus a lapt
 
 - **What we're building and why:** [docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md) (the source of truth)
 - **How it's built:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- **Project debrief** (the concept, who it's for, the experience, how it works, the key decision, the process and where to try it): [read it online](https://claude.ai/artifact/FfjVKyJgP6pKJnmhdZc9me), or open [docs/PROJECT-DEBRIEF.html](docs/PROJECT-DEBRIEF.html) in a browser
+- **Project debrief** (the concept, who it's for, the experience, how it works, the key decision, the process and where to try it): [read it online](https://rg-sureshkumar-goat.github.io/TSTV-TriCaster-Automation/PROJECT-DEBRIEF.html) (no account needed; the page is [docs/PROJECT-DEBRIEF.html](docs/PROJECT-DEBRIEF.html), served by GitHub Pages)
 
 ## Folder layout
 
