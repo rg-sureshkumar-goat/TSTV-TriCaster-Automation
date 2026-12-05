@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TSTV Show Automation Debrief</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a station's own post-show debrief: plain, exact, proud of the work, no hype.
+   IDEA: the page behaves like a broadcast rundown sheet: lettered blocks, numbered segments, a running clock.
+   PICTURE: the signal path, prompter to website to RiGster to the TC1, drawn as a control-room diagram with a red tally.
+   COLOUR and TYPE: TSTV's own blue #14679b leads, tally red for "on air", white ground (deep navy at night); Archivo throughout.
+   LAYOUT: a full-width blue title band holding the diagram, then rundown-style blocks A to F down one column. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0c1620);--ink:light-dark(#14202b,#e6eef5);--mute:light-dark(#5a6b7a,#9db0c0);
+--line:light-dark(#d9e3ec,#22384a);--blue:#14679b;--blue2:light-dark(#e8f2f9,#12293a);--red:#d7262b;--amber:#e39a00;
+--band:light-dark(#14679b,#0f3550);--card:light-dark(#f5f9fc,#102233)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Archivo,system-ui,sans-serif;overflow-x:clip}
+a{color:light-dark(#0f5784,#7cc4f0)}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.hero{background:var(--band);color:#fff}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px;align-items:center}
+.hero h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 16px;font-weight:800;text-wrap:balance}
+.hero p{margin:0 0 12px;color:#dcebf6;max-width:34em}
+.tally{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px;background:rgba(255,255,255,.12);padding:6px 12px;border-radius:99px;margin-bottom:18px}
+.tally i{width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 0 3px rgba(215,38,43,.35)}
+.fig{position:relative;min-height:360px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.flow{display:none;list-style:none;padding:0;margin:0}
+.flow li{background:rgba(255,255,255,.1);border-radius:10px;padding:10px 14px;margin-bottom:22px;position:relative}
+.flow li:not(:last-child)::after{content:"↓";position:absolute;left:50%;bottom:-22px;color:#bcd9ee}
+.flow b{display:block}.flow span{font-size:14px;color:#cfe3f2}
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.scroll{overflow-x:auto;display:flex;gap:6px;padding:10px max(5vw,16px);max-width:1240px;margin:0 auto}
+.scroll a{flex:none;text-decoration:none;color:var(--ink);font-size:14px;font-weight:600;padding:6px 12px;border-radius:99px;background:var(--blue2)}
+.blk{border-top:1px solid var(--line)}
+.blk header{display:flex;gap:18px;align-items:baseline;margin-bottom:18px}
+.letter{flex:none;width:52px;height:52px;border-radius:10px;background:var(--blue);color:#fff;font-weight:800;font-size:26px;display:grid;place-items:center}
+h2{font-size:clamp(26px,3.2vw,34px);line-height:1.1;margin:0;text-wrap:balance}
+h3{font-size:19px;margin:26px 0 6px}
+.lede{font-size:19px;max-width:46em;margin:0 0 14px}
+p,li{max-width:46em}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h3{margin-top:0}
+.card p{margin:0;font-size:16px}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:16px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+td.seg{font-weight:800;color:var(--blue);white-space:nowrap}
+tr.on td.seg{color:var(--red)}
+.chip{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--blue2);white-space:nowrap}
+.chip.r{background:var(--red);color:#fff}.chip.a{background:var(--amber);color:#1b1300}
+.callout{border-left:5px solid var(--red);background:var(--card);padding:16px 20px;border-radius:0 12px 12px 0;margin:18px 0}
+.callout p{margin:6px 0}
+.timeline{list-style:none;padding:0;margin:14px 0 0}
+.timeline li{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:16px;padding:10px 0;border-bottom:1px solid var(--line)}
+.timeline time{font-weight:600;color:var(--blue);white-space:nowrap}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:18px}
+.stats div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.stats b{display:block;font-size:clamp(28px,4vw,38px);line-height:1.1;font-weight:800;color:var(--blue)}
+.stats span{font-size:14px;color:var(--mute)}
+.try a.btn{display:inline-flex;align-items:center;min-height:44px;padding:10px 18px;border-radius:10px;background:var(--blue);color:#fff;font-weight:600;text-decoration:none;margin:6px 8px 6px 0}
+.try a.btn.o{background:transparent;color:var(--ink);border:2px solid var(--blue)}
+.small{font-size:14px;color:var(--mute)}
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+@media(min-width:901px){.nav{position:sticky}}
+@media(max-width:900px){.nav{position:static}.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.fig{display:none}.flow{display:block}.timeline li{grid-template-columns:minmax(0,1fr);gap:2px}.blk header{gap:12px}.letter{width:42px;height:42px;font-size:21px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.pulse{animation:p 1.6s ease-in-out infinite}@keyframes p{50%{opacity:.35}}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+
+<section class="band hero">
+  <div class="wrap">
+    <div>
+      <div class="tally"><i class="pulse"></i> Project debrief · Oct 28 – Dec 5, 2026</div>
+      <h1>TSTV Show Automation: one producer, one laptop, a whole live show</h1>
+      <p>Texas Student Television replaced Rundown Creator with its own free rundown, script and prompter website, plus a desktop app, <strong>RiGster</strong>, that runs the studio's TriCaster TC1 switcher from the prompter's cues.</p>
+      <p>Built by RG Sureshkumar, TSTV's technical director, with Claude Code writing the software.</p>
+    </div>
+    <div class="fig" role="img" aria-label="Signal path: writers and the prompter talk to the rundown website; the website and UT's Box feed RiGster on the producer's laptop, which drives the TriCaster TC1 over one Ethernet cable.">
+      <svg id="sig" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+    <ol class="flow" aria-hidden="true">
+      <li><b>Writers, producer, prompter Mac</b><span>scripts typed in any browser; the prompter sends each cue as it reaches the reading line</span></li>
+      <li><b>Rundown website</b><span>Cloudflare, free tier; graphics kept in UT's Box</span></li>
+      <li><b>RiGster on the producer's laptop</b><span>gets the rundown, cues and graphics over Wi-Fi</span></li>
+      <li><b>TriCaster TC1</b><span>commands and NDI video over one Ethernet cable</span></li>
+    </ol>
+  </div>
+</section>
+
+<nav class="nav" aria-label="Sections"><div class="scroll">
+  <a href="#concept">A · Concept</a><a href="#audience">B · Who it's for</a><a href="#experience">C · The experience</a><a href="#system">D · How it works</a><a href="#decision">E · Key decision</a><a href="#process">F · Process</a><a href="#try">G · Try it</a>
+</div></nav>
+
+<section class="band blk" id="concept"><div class="wrap">
+  <header><span class="letter">A</span><h2>The concept: the prompter becomes the director</h2></header>
+  <p class="lede">In a live newscast, every graphic, clip and camera change already sits at a known spot in the script. TSTV's idea was to let the script itself run the switcher.</p>
+  <p>Writers mark cues in the script, like <span class="chip">TAKE L3</span>, <span class="chip r">TAKE VO</span> or <span class="chip a">TAKE CAMERA 2</span>. When the scrolling prompter carries a cue past its reading line, the cue fires on the TriCaster: the lower third goes up, the clip rolls, the camera cuts. The person reading sets the pace, and the show follows.</p>
+  <p>Before this, TSTV wrote rundowns in Rundown Creator, a paid service with no link to the TriCaster. A technical director then ran the whole show by hand on the switcher's button panel, loading graphics from a USB drive in rundown order.</p>
+</div></section>
+
+<section class="band blk" id="audience"><div class="wrap">
+  <header><span class="letter">B</span><h2>Who it's for, and the experience goal</h2></header>
+  <p class="lede"><strong>The goal:</strong> a producer with no technical background runs a full 30-minute live show from their laptop, and nobody touches the TriCaster.</p>
+  <div class="grid">
+    <div class="card"><h3>Producers</h3><p>Run cameras, graphics, VOs, SOTs, packages, the green screen, music and recording from one laptop screen.</p></div>
+    <div class="card"><h3>Writers</h3><p>Write scripts from anywhere, at any time, several at once in the same script, like Google Docs.</p></div>
+    <div class="card"><h3>Anchors and the prompter operator</h3><p>The same arrow-key prompter they know, with live script edits that never make it jump.</p></div>
+    <div class="card"><h3>The technical director</h3><p>On standby: one press of Pause Automation hands control back, with every file already loaded on the TC1.</p></div>
+  </div>
+  <h3>Rules it had to keep</h3>
+  <ul>
+    <li><strong>$0 to run:</strong> free hosting, no paid services, no credit card.</li>
+    <li><strong>Mac and Windows</strong> for both the website and RiGster.</li>
+    <li><strong>Nothing installed on the TC1</strong>, and no settings changed without the equipment owner's OK.</li>
+    <li><strong>Safe hand-off:</strong> Pause works over the cable, even if the internet drops.</li>
+  </ul>
+</div></section>
+
+<section class="band blk" id="experience"><div class="wrap">
+  <header><span class="letter">C</span><h2>The experience, as a rundown</h2></header>
+  <p class="lede">One episode from start to finish, set out the way TSTV sets out a show.</p>
+  <table class="stack">
+    <thead><tr><th>Seg</th><th>When</th><th>What happens</th></tr></thead>
+    <tbody id="run"></tbody>
+  </table>
+</div></section>
+
+<section class="band blk" id="system"><div class="wrap">
+  <header><span class="letter">D</span><h2>How the system works</h2></header>
+  <p class="lede">Three parts, joined so that anything that must work on air travels over a cable, and everything else over the internet.</p>
+  <div class="grid">
+    <div class="card"><h3>1 · The rundown website</h3><p>Shows, episodes, the rundown grid with timing and back-times, co-edited scripts with cue chips, sign-in by invitation (Google or Microsoft), PDF and CSV export. Hosted on Cloudflare's free tier: Workers, a D1 database, and one Durable Object per episode for live co-editing (Yjs) and the cue relay.</p></div>
+    <div class="card"><h3>2 · The prompter</h3><p>A full-screen page of the website on the studio's prompter Mac. Arrow keys set the speed, matched press for press to Rundown Creator's. As each cue crosses the reading line it reports the cue to the website, a few times a second.</p></div>
+    <div class="card"><h3>3 · RiGster</h3><p>An Electron desktop app for Mac and Windows. It follows the episode with a pasted key, applies the cue rules, and drives the TC1 over its web-control interface. It sends graphics, the green screen, transitions and an up-next picture as NDI video sources, and records the program feed onto the laptop.</p></div>
+  </div>
+  <h3>Why cues take the long way round</h3>
+  <p>The prompter Mac and the producer's laptop can't reach each other on campus Wi-Fi, so cues go <em>prompter → website → RiGster → TC1</em>. The target is under half a second from the reading line to the switcher. Pause and every TriCaster command travel only over the Ethernet cable.</p>
+  <h3>Graphics online</h3>
+  <p>Each rundown graphic has a <strong>Choose graphic</strong> button. The file goes straight from the browser into UT Austin's Box, using a key that can only upload into that episode's folder. Files of 20 MB and up are sent in parts. RiGster downloads each graphic onto the cue it was attached to, so nothing is matched by file name. L3, OTSL and OTSR graphics in the wrong format are converted to 1080p, 29.97 fps ProRes 4444 with alpha on GitHub's free machines, because the website's free hosting can't run FFmpeg.</p>
+  <table class="stack">
+    <thead><tr><th>Piece</th><th>Built with</th><th>Cost</th></tr></thead>
+    <tbody>
+      <tr><td>Website, database, live editing</td><td>Cloudflare Workers, D1, Durable Objects; Hono, React, Yjs</td><td>Free tier</td></tr>
+      <tr><td>Graphics storage</td><td>UT Austin Box, through a Client Credentials app UT authorized (Google Drive until Dec 1)</td><td>University account</td></tr>
+      <tr><td>Graphic converter, file move</td><td>GitHub Actions with FFmpeg</td><td>Free</td></tr>
+      <tr><td>RiGster</td><td>Electron, NDI; installers built and updated through GitHub Releases</td><td>Free</td></tr>
+      <tr><td>Testing</td><td>A TriCaster simulator, Vitest, Playwright, on Mac and Windows</td><td>Free</td></tr>
+    </tbody>
+  </table>
+</div></section>
+
+<section class="band blk" id="decision"><div class="wrap">
+  <header><span class="letter">E</span><h2>Key decision: send graphics over NDI instead of copying files to the TC1</h2></header>
+  <p class="lede">The first plan was a <strong>Send to TriCaster</strong> button that copied each episode's files onto the TC1 and built its DDR2 playlist.</p>
+  <p>The studio probe on Oct 28 found that copying files onto the TC1 needed a Windows login on the switcher, which needed the equipment owner's approval. Every show would have depended on that.</p>
+  <div class="callout">
+    <p><strong>Decided Oct 30, 2026:</strong> RiGster plays each graphic on the laptop itself and sends it to the TC1 as a live NDI video source, with its see-through parts and sound. On the TC1, DSK 2's source is set once to that input. The green screen, music and transitions travel the same way.</p>
+    <p><strong>What it bought:</strong> no files on the TC1, no Windows login, no sign-off, and nothing installed. Camera previews and the program recording come back over the same cable. It was proven in a full run-through on the TC1 that same day.</p>
+    <p><strong>What it cost:</strong> the laptop is now part of the signal chain. The fallback stays: the TD loads DDR2 from USB, and RiGster cues it the old way.</p>
+  </div>
+  <p class="small">A scope cut along the same lines: RiGster briefly had its own graphic converter (Nov 10–17). RG had it taken out, and conversion moved to the website, so files are fixed when they're attached, never during a live show.</p>
+</div></section>
+
+<section class="band blk" id="process"><div class="wrap">
+  <header><span class="letter">F</span><h2>The process</h2></header>
+  <p class="lede">RG wrote the brief and made every call. Claude Code wrote the code. Each phase ended with a short test that RG ran, often at the studio, and the next phase waited for his OK. Every changed decision went into the project brief in the same commit.</p>
+  <ol class="timeline" id="tl"></ol>
+  <div class="stats" id="stats"></div>
+  <h3>Still open</h3>
+  <ul>
+    <li>On Nov 16, every second back-to-back tease didn't reach Program. It couldn't be reproduced away from the TC1, so RiGster 1.0.5 added a show log, timed to the millisecond, to catch it at the next show.</li>
+    <li>UT accounts need UT's admin approval to sign in with Microsoft. Until then, UT people use Google.</li>
+    <li>Whether to import old Rundown Creator rundowns, or start fresh.</li>
+  </ul>
+</div></section>
+
+<section class="band blk try" id="try"><div class="wrap">
+  <header><span class="letter">G</span><h2>Where to try it</h2></header>
+  <p class="lede">The website is invite-only: an admin adds you on its People page, and you sign in with Google or Microsoft.</p>
+  <p>
+    <a class="btn" href="https://tstv-show.tstv-rundown.workers.dev">Open the rundown website</a>
+    <a class="btn o" href="https://github.com/rg-sureshkumar-goat/TSTV-TriCaster-Automation/releases/latest">Download RiGster (Mac, Windows)</a>
+    <a class="btn o" href="https://github.com/rg-sureshkumar-goat/TSTV-TriCaster-Automation">Source code on GitHub</a>
+  </p>
+  <p class="small">tstv-show.tstv-rundown.workers.dev · github.com/rg-sureshkumar-goat/TSTV-TriCaster-Automation</p>
+  <h3>A short tour once you're signed in</h3>
+  <ol>
+    <li>Open <strong>Shows</strong>, pick a show and an episode, and look at the rundown grid with its timing.</li>
+    <li>Click a slug to open its script. Add a cue from the toolbar and watch the section's time update.</li>
+    <li>Press <strong>Open prompter</strong>, then use ↑ and ↓ to scroll and Space to stop.</li>
+    <li>With RiGster installed, paste the episode's <strong>RiGster key</strong>. Without a TC1, it shows a red "Not Connected to TC1" banner. Its graphics, Playlist and show profile still load.</li>
+  </ol>
+  <p class="small">The full record lives in the repository: <code>docs/PROJECT_BRIEF.md</code> (every decision), <code>docs/PROJECT-TRANSCRIPT.md</code> (the whole build conversation) and <code>commit-log.txt</code> (every change).</p>
+</div></section>
+
+<footer class="band"><div class="wrap">TSTV Show Automation · Texas Student Television, UT Austin · Debrief written Dec 5, 2026, from the project brief and repository.</div></footer>
+
+<script>
+{
+const run=[
+ ['A1','Before air: write','Writers build the rundown and scripts together from any browser. The rundown starts from the show\'s template, with its blocks, starter talent and permanent graphics. Read times turn into section lengths and back-times.'],
+ ['A2','Before air: graphics','The graphics team attaches each file to its graphic in the rundown. Wrong-format lower thirds are converted automatically, and a preview window plays each one over a checkerboard.'],
+ ['A3','Before air: studio','The producer plugs the TC1 cable into their laptop and opens RiGster, then picks the show profile (its permanent graphics, green screen, music and transitions) and pastes the episode\'s RiGster key. Every graphic downloads onto its cue.'],
+ ['B1','On air','The producer presses Start live broadcast. The prompter operator scrolls as usual. Each cue that crosses the reading line fires: L3s go up, VOs roll over the anchor, SOTs and packages play and come back to the anchors, and cameras cut by section or by camera cue.','on'],
+ ['B2','On air: the laptop','The producer sees Program, live camera buttons, a Playlist with the on-air graphic outlined, a countdown that turns orange then red, an up-next preview, and a clock to the millisecond.','on'],
+ ['C1','Something goes wrong','Pause Automation switches to manual mode at once. → fires the next graphic, Space pauses it, ← brings back the last one and ↓ takes it off. Or the TD takes over on the physical panel. Continue Automation hands the show back to the prompter.'],
+ ['D1','After air','RiGster saves the program recording on the laptop, under the name the producer picks. The episode can be archived (read-only and searchable) and exported as PDF or CSV. A show log records every cue and command for review.'],
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.getElementById('run').innerHTML=run.map(r=>`<tr class="${r[3]?'on':''}"><td class="seg">${esc(r[0])}</td><td><strong>${esc(r[1])}</strong></td><td>${esc(r[2])}</td></tr>`).join('');
+
+const tl=[
+ ['Oct 28','Brief written; Phase 0: a read-only probe run at the studio confirmed a laptop on the cable can control the TC1, and a TriCaster simulator was built.'],
+ ['Oct 29','Phases 1–3: the website (shows, rundowns, timing), the co-edited script editor with cue chips, and the prompter.'],
+ ['Oct 30','Phases 4–5: RiGster on the simulator, then a full run-through on the real TC1 with graphics, green screen and music over NDI. Phase 6 began: installers and self-updates.'],
+ ['Nov 2–9','Show profiles shared between laptops, rundown templates, the LITES layout and transitions; RiGster renamed and published as 1.0.0.'],
+ ['Nov 10–17','Mac builds signed and self-updating; graphics attached on the website, a preview window, and the GitHub converter; releases 1.0.1 to 1.0.4.'],
+ ['Nov 17','A show log (1.0.5) to chase the every-second-tease problem.'],
+ ['Dec 1–2','UT authorized a Box app. All graphics moved from Google Drive to UT\'s Box, Drive disconnected, the two-week deletion rule removed; RiGster 1.0.6 released.'],
+];
+document.getElementById('tl').innerHTML=tl.map(t=>`<li><time>${esc(t[0])}</time><span>${esc(t[1])}</span></li>`).join('');
+
+const stats=[['224','commits on main'],['7','RiGster releases, 1.0.0–1.0.6'],['297','automated tests (283 unit, 14 browser)'],['$0','monthly running cost']];
+document.getElementById('stats').innerHTML=stats.map(s=>`<div><b>${esc(s[0])}</b><span>${esc(s[1])}</span></div>`).join('');
+
+/* The signal-path diagram, drawn in a fixed 640×360 box that scales with the hero. */
+const s=document.getElementById('sig');
+const box=(x,y,w,h,t,sub,fill,stroke)=>`<g><rect x="${x}" y="${y+5}" width="${w}" height="${h}" rx="12" fill="rgba(0,0,0,.18)"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="${fill}" stroke="${stroke}" stroke-width="2"/><text x="${x+w/2}" y="${y+h/2-4}" text-anchor="middle" font-weight="800" font-size="16" fill="#fff">${t}</text><text x="${x+w/2}" y="${y+h/2+16}" text-anchor="middle" font-size="12" fill="#cfe3f2">${sub}</text></g>`;
+const arrow=(d,dash)=>`<path d="${d}" fill="none" stroke="#bfe0f5" stroke-width="2.5" ${dash?'stroke-dasharray="6 6"':''} marker-end="url(#ah)"/>`;
+const lab=(x,y,t,anchor='middle')=>`<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="12" font-weight="600" fill="#e9f4fb">${t}</text>`;
+s.innerHTML=`<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#bfe0f5"/></marker></defs>
+${box(10,30,170,64,'Writers','any browser','rgba(255,255,255,.10)','rgba(255,255,255,.35)')}
+${box(10,262,170,64,'Prompter Mac','studio, Safari','rgba(255,255,255,.10)','rgba(255,255,255,.35)')}
+${box(235,138,170,84,'Website','Cloudflare, free','#0d4f78','#7cc4f0')}
+${box(235,10,170,56,"UT's Box",'all graphics','rgba(255,255,255,.10)','rgba(255,255,255,.35)')}
+${box(460,30,170,64,'RiGster','producer laptop','#0d4f78','#7cc4f0')}
+${box(460,262,170,64,'TriCaster TC1','switcher','#7d1518','#ff8a8d')}
+<circle cx="612" cy="278" r="6" fill="#ff3b40" class="pulse"/>
+${arrow('M180 62 C210 62 210 160 232 165')}
+${arrow('M180 294 C210 294 210 205 232 200')}
+${lab(196,244,'cues','start')}
+${arrow('M320 136 L320 70',true)}
+${arrow('M405 165 C430 165 430 70 457 66')}
+${lab(442,124,'cues, rundown','start')}${lab(442,139,'over Wi-Fi','start')}
+${arrow('M405 38 L457 50',true)}
+${arrow('M545 96 L545 258')}
+${lab(535,236,'one Ethernet cable','end')}${lab(535,252,'commands + NDI','end')}`;
+}
+</script>
+</body>
+</html>
