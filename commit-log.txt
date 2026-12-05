@@ -2844,3 +2844,150 @@ be brought up to date again any time. commit-log.txt lists every commit.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ----------------------------------------------------------------------
+commit 38c4a5f807252b18b99485df590fc197f39e5179
+Date:   2026-11-30T16:40:40-06:00
+Author: RG Sureshkumar
+
+Bring commit-log.txt up to date
+
+Every commit, oldest first: its ID, date, author and full message, no code.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit b4cdb6271f4468ce429c558324aadd7ee76668f8
+Date:   2026-11-30T16:42:40-06:00
+Author: RG Sureshkumar
+
+Test: back-to-back teases through the Tease Transition on the simulator
+
+Each tease's cue is at the top of its own section, with the prompter's
+section and cue events as at a show: each wipe ends on the next tease,
+which stays up, and DSK 2 stays on throughout.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 242c4c1fdee2a06b4d4e4b5cd48b88415d8ac8e1
+Date:   2026-12-01T22:27:20-06:00
+Author: RG Sureshkumar
+
+Website: check UT's Box on the Usage page (step 1 of moving graphics to Box)
+
+UT authorized a Client Credentials Grant app: the website signs in to Box as
+the app's service account, which reaches only the TSTV Rundowns folder RG
+shared with it. Check Box tests the sign-in, the folder, writing to it, a
+limited upload key for browsers and Box's preview, against the real Box.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 03ff9a749056f348f45e7d038f5665a86187e5d1
+Date:   2026-12-01T22:38:42-06:00
+Author: RG Sureshkumar
+
+Work in progress: moving the show graphics to UT's Box (not ready to deploy)
+
+Website storage, graphics, profile and converter routes switched to Box, and a
+shared Box uploader. Still to do: the rundown page's uploads and Box player,
+the converter, RiGster, moving the Google Drive files, and tests.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 45ad2f97776f9017c197f6c8412f36213cdcfe48
+Date:   2026-12-02T09:53:17-06:00
+Author: RG Sureshkumar
+
+Box move: the rundown page uploads to Box and previews with Box's player
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 81dca824a14f8ee374e1e87fa8ee419c6c57c4b8
+Date:   2026-12-02T09:54:09-06:00
+Author: RG Sureshkumar
+
+Box move: the converter downloads from Box and sends its copy back there
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit ac3d62b9d2b0c00eb58150212ae564de0117d0ca
+Date:   2026-12-02T09:57:50-06:00
+Author: RG Sureshkumar
+
+Box move: RiGster gets and sends show profiles and rundown graphics through Box
+
+Files still in the old Google Drive download from there, and a laptop that
+has one sends it up to Box.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 02a8dba97f6738b884938323eac9838470aa1672
+Date:   2026-12-02T10:00:10-06:00
+Author: RG Sureshkumar
+
+Box move: a GitHub workflow moves the files still in Google Drive to Box
+
+The website hands it one file at a time with its Box folder, and switches the
+show profile or graphic to the copy. The Drive's originals stay as a backup.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit d0d8cf89b661081ebb963b62b350395c12b85cbb
+Date:   2026-12-02T10:01:22-06:00
+Author: RG Sureshkumar
+
+Box move: the Usage page moves the old Drive files to Box; the brief says the graphics are in Box
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 36b554e870b3f19234bd76cc1aed481715bb4b65
+Date:   2026-12-02T10:59:27-06:00
+Author: RG Sureshkumar
+
+Merge the Box move: the show graphics move from Google Drive to UT's Box
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 446f58f101f4fbed06b29e52892983c26412a41b
+Date:   2026-12-02T11:01:42-06:00
+Author: RG Sureshkumar
+
+RiGster 1.0.6: show profiles and rundown graphics from UT's Box
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit dd8be9c2e5d7fa53fe795a0f6d479fde4404ac93
+Date:   2026-12-02T11:23:51-06:00
+Author: RG Sureshkumar
+
+Test: wait for DSK 4 off to reach the simulator after a wipe (flaky on Windows)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 04ba56a45de854dc4f31a65ea2d580283c57207c
+Date:   2026-12-02T11:33:23-06:00
+Author: RG Sureshkumar
+
+Website: take the old Google Drive section off the Usage page (disconnected Dec 2, 2026)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
+commit 031e8fea9cf8ac8d88f9496299fe378bde1e6694
+Date:   2026-12-02T11:38:47-06:00
+Author: RG Sureshkumar
+
+Website: keep rundown graphics for good (UT's Box has no limit); no more two-week deletion
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+----------------------------------------------------------------------
